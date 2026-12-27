@@ -150,19 +150,32 @@ public final class WidgetViewFactory {
                 break;
             }
             case "ICON": {
-                TextView tv = new TextView(ctx);
-                String name = w.prop("iconName", "bolt");
-                String glyph = "⚡";
-                if ("star".equalsIgnoreCase(name)) glyph = "★";
-                else if ("heart".equalsIgnoreCase(name)) glyph = "♥";
-                else if ("home".equalsIgnoreCase(name)) glyph = "⌂";
-                else if ("user".equalsIgnoreCase(name)) glyph = "●";
-                tv.setText(glyph);
-                tv.setGravity(Gravity.CENTER);
-                tv.setTextSize(26f);
-                tv.setTextColor(ColorUtil.parseSafe(w.prop("color", theme.primaryColor), primary));
-                tv.setBackground(ColorUtil.roundRect(ColorUtil.parseSafe(w.prop("bgColor", "#14241C"), Color.parseColor("#14241C")), radius, ColorUtil.dp(ctx, 1), primary & 0x44FFFFFF));
-                v = tv;
+                String packFile = w.prop("iconPackFile", "");
+                int iconTint = ColorUtil.parseSafe(w.prop("color", theme.primaryColor), primary);
+                if (!packFile.isEmpty()) {
+                    FrameLayout box = new FrameLayout(ctx);
+                    box.setBackground(ColorUtil.roundRect(ColorUtil.parseSafe(w.prop("bgColor", "#14241C"), Color.parseColor("#14241C")), radius, ColorUtil.dp(ctx, 1), iconTint & 0x55FFFFFF));
+                    ImageView iv = new ImageView(ctx);
+                    iv.setImageBitmap(new com.zxdesigner.icons.IconPackManager(ctx).renderBitmap(packFile, ColorUtil.dp(ctx, 32), iconTint));
+                    int pad = ColorUtil.dp(ctx, 10);
+                    iv.setPadding(pad, pad, pad, pad);
+                    box.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    v = box;
+                } else {
+                    TextView tv = new TextView(ctx);
+                    String name = w.prop("iconName", "bolt");
+                    String glyph = "⚡";
+                    if ("star".equalsIgnoreCase(name)) glyph = "★";
+                    else if ("heart".equalsIgnoreCase(name)) glyph = "♥";
+                    else if ("home".equalsIgnoreCase(name)) glyph = "⌂";
+                    else if ("user".equalsIgnoreCase(name)) glyph = "●";
+                    tv.setText(glyph);
+                    tv.setGravity(Gravity.CENTER);
+                    tv.setTextSize(26f);
+                    tv.setTextColor(iconTint);
+                    tv.setBackground(ColorUtil.roundRect(ColorUtil.parseSafe(w.prop("bgColor", "#14241C"), Color.parseColor("#14241C")), radius, ColorUtil.dp(ctx, 1), iconTint & 0x44FFFFFF));
+                    v = tv;
+                }
                 break;
             }
             case "DIVIDER": {

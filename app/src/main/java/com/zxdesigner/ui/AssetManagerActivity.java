@@ -117,7 +117,27 @@ public class AssetManagerActivity extends BaseZxActivity {
                         : "Backgrounds".equals(activeTab) ? ZxAssetSpec.TYPE_BACKGROUND
                         : ZxAssetSpec.TYPE_IMAGE;
                 String mime = "Fonts".equals(activeTab) ? "*/*" : "image/*";
-                contentArea.addView(UiKit.primaryButton(this, "+ Import " + activeTab, v -> filePicker.launch(mime)));
+                if ("Icons".equals(activeTab)) {
+                    contentArea.addView(UiKit.primaryButton(this, "✦ Browse 1,200 Icon Pack (icon.pack.zip)", v ->
+                            com.zxdesigner.icons.IconPickerDialog.show(this, (item, vectorXml) -> {
+                                try {
+                                    java.io.File dir = ZxApplication.get().projects().getProjectAssetsFolder(project.id);
+                                    java.io.File out = new java.io.File(dir, "ic_pack_" + item.name.replace('-', '_') + ".xml");
+                                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+                                        fos.write(vectorXml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                                    }
+                                    project.assets.add(new ZxAssetSpec("ic_" + item.name, ZxAssetSpec.TYPE_ICON, out.getAbsolutePath(), out.length()));
+                                    ZxApplication.get().projects().saveProject(project);
+                                    Toast.makeText(this, "Added icon: " + item.name, Toast.LENGTH_SHORT).show();
+                                    renderContent();
+                                } catch (Exception e) {
+                                    Toast.makeText(this, "Icon error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                                }
+                            })));
+                    contentArea.addView(UiKit.secondaryButton(this, "+ Import Custom Icon from Gallery", v -> filePicker.launch(mime)));
+                } else {
+                    contentArea.addView(UiKit.primaryButton(this, "+ Import " + activeTab, v -> filePicker.launch(mime)));
+                }
                 int count = 0;
                 for (ZxAssetSpec a : project.assets) {
                     if (!type.equals(a.type)) continue;

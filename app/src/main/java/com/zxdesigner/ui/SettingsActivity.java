@@ -86,6 +86,23 @@ public class SettingsActivity extends BaseZxActivity {
                 startActivity(new Intent(this, BugReportActivity.class))));
         body.addView(fbCard);
 
+        // Sketchware-style Storage Permission Card
+        body.addView(UiKit.sectionLabel(this, "Project Folder Storage"));
+        LinearLayout stCard = UiKit.makeCard(this, com.zxdesigner.util.StoragePermissionHelper.hasStorageAccess(this));
+        boolean hasSt = com.zxdesigner.util.StoragePermissionHelper.hasStorageAccess(this);
+        stCard.addView(UiKit.label(this, hasSt ? "Public Storage Active ✓" : "Grant Storage Permission", 15f, Color.WHITE, true));
+        TextView stDesc = UiKit.label(this,
+                "Active folder: " + com.zxdesigner.util.StoragePermissionHelper.describeActiveLocation(this)
+                        + "\nStores projects as 600, 601, 602... with project.json, logic.json, assets/ & src/.",
+                12f, UiKit.TEXT_SECONDARY, false);
+        stDesc.setPadding(0, ColorUtil.dp(this, 4), 0, ColorUtil.dp(this, 10));
+        stCard.addView(stDesc);
+        if (!hasSt) {
+            stCard.addView(UiKit.primaryButton(this, "Grant Storage Access (All Files)", v ->
+                    com.zxdesigner.util.StoragePermissionHelper.requestStorageAccess(this)));
+        }
+        body.addView(stCard);
+
         // Bundled Toolchain Inspector
         body.addView(UiKit.sectionLabel(this, "Bundled Offline APK Toolchain"));
         ToolchainManager tc = ZxApplication.get().toolchain();

@@ -1,9 +1,9 @@
 {
-  "bundleVersion": "2.2.0",
+  "bundleVersion": "2.3.0",
   "compileSdk": 34,
   "minSdk": 24,
   "targetSdk": 34,
-  "notes": "Includes BOTH arm64-v8a static binaries (packaged in jniLibs/arm64-v8a/ for Android 10+ execution) AND x86_64 Linux binaries (for CI/desktop), plus architecture-independent JVM jars (android.jar, ecj.jar, d8.jar, apksigner.jar, core-lambda-stubs.jar).",
+  "notes": "Shell-free on-device build ready! Uses nativeLibraryDir/libaapt2.so & libzipalign.so + in-process DexClassLoader ECJ/D8 + pure Java Zip + official Google apksig signer.",
   "tools": [
     {
       "path": "toolchain/lib/android.jar",
@@ -49,6 +49,24 @@
       "role": "stubs",
       "sizeBytes": 15149,
       "sha256": "f0404cf634498aec268ad9a3967b5ae8f0005280de0504e264a2a65b8f19745e"
+    },
+    {
+      "path": "toolchain/dex/ecj-dex.jar",
+      "name": "In-Process ECJ Compiler (Android DEX)",
+      "version": "3.37.0",
+      "abi": "android-art",
+      "role": "javac-dex",
+      "sizeBytes": 1458482,
+      "sha256": "5d08f623f813c034d15651678d38e2631cdd04c7a3910ec1666a306a2f119d5a"
+    },
+    {
+      "path": "toolchain/dex/d8-dex.jar",
+      "name": "In-Process D8 Compiler (Android DEX)",
+      "version": "34.0.0",
+      "abi": "android-art",
+      "role": "d8-dex",
+      "sizeBytes": 2930891,
+      "sha256": "50a92ca29b06db3279d10db55f2c7e645e5481a0a4756e00f092f885443f0271"
     },
     {
       "path": "toolchain/bin/arm64-v8a/aapt2",

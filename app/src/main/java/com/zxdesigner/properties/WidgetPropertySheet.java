@@ -68,6 +68,14 @@ public final class WidgetPropertySheet {
                 dialog.dismiss();
             }));
         }
+        if ("ICON".equals(w.type) || w.type.contains("BUTTON")) {
+            body.addView(UiKit.secondaryButton(ctx, "✦ Pick Icon from 1,200 Icon Pack", v ->
+                    com.zxdesigner.icons.IconPickerDialog.show(ctx, (item, vectorXml) -> {
+                        w.setProp("iconName", item.name);
+                        w.setProp("iconPackFile", item.file);
+                        listener.onPropertyChanged();
+                    })));
+        }
 
         // Common text/title fields based on widget type
         if ("TEXT".equals(w.type) || w.type.contains("BUTTON") || "SWITCH".equals(w.type)) {

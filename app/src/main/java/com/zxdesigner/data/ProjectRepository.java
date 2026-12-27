@@ -51,10 +51,12 @@ public class ProjectRepository {
     public ProjectRepository(Context context) {
         this.context = context.getApplicationContext();
         this.prefs = this.context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        File ext = this.context.getExternalFilesDir(null);
-        File base = ext != null ? ext : this.context.getFilesDir();
-        this.projectsRoot = new File(base, "ZX Designer");
-        if (!this.projectsRoot.exists()) this.projectsRoot.mkdirs();
+        this.projectsRoot = com.zxdesigner.util.StoragePermissionHelper.getPreferredZxRoot(this.context);
+    }
+
+    public void refreshStorageRoot() {
+        File fresh = com.zxdesigner.util.StoragePermissionHelper.getPreferredZxRoot(this.context);
+        if (!fresh.exists()) fresh.mkdirs();
     }
 
     public File getProjectsRoot() {
@@ -112,7 +114,8 @@ public class ProjectRepository {
             project.id = allocateNumericId();
         }
         project.touch();
-        File folder = new File(projectsRoot, project.id);
+        File activeRoot = com.zxdesigner.util.StoragePermissionHelper.getPreferredZxRoot(context);
+        File folder = new File(activeRoot, project.id);
         if (!folder.exists()) folder.mkdirs();
 
         try (OutputStreamWriter w = new OutputStreamWriter(
@@ -181,7 +184,9 @@ public class ProjectRepository {
 
     public synchronized List<ZxProject> listProjects() {
         List<ZxProject> list = new ArrayList<>();
-        collectFromDir(projectsRoot, list);
+        collectFromDir(com.zxdesigner.util.StoragePermissionHelper.getPreferredZxRoot(context), list);
+        File ext = context.getExternalFilesDir(null);
+        if (ext != null) collectFromDir(new File(ext, "ZX Designer"), list);
         collectFromDir(new File(context.getFilesDir(), "projects"), list);
         Collections.sort(list, (a, b) -> Long.compare(b.updatedAt, a.updatedAt));
         return list;

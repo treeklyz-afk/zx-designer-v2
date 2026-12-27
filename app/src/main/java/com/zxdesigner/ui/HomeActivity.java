@@ -132,11 +132,17 @@ public class HomeActivity extends BaseZxActivity {
         recentContainer.setOrientation(LinearLayout.VERTICAL);
         body.addView(recentContainer);
 
-        // Compact storage hint
+        // Compact storage status / 1-tap permission prompt
+        boolean hasStorage = com.zxdesigner.util.StoragePermissionHelper.hasStorageAccess(this);
         TextView storageHint = UiKit.label(this,
-                "Projects saved in ZX Designer/600+ (project.json, logic.json, assets/, src/)",
-                Responsive.safeSp(this, 10.5f), UiKit.TEXT_MUTED, false);
-        storageHint.setPadding(0, ColorUtil.dp(this, 6), 0, 0);
+                hasStorage
+                        ? "✓ Saving in /storage/emulated/0/ZX Designer/600+"
+                        : "📁 Tap to allow storage permission for visible ZX Designer/600+ folder",
+                Responsive.safeSp(this, 10.5f), hasStorage ? UiKit.NEON : UiKit.AMBER, !hasStorage);
+        storageHint.setPadding(ColorUtil.dp(this, 4), ColorUtil.dp(this, 8), ColorUtil.dp(this, 4), ColorUtil.dp(this, 8));
+        if (!hasStorage) {
+            storageHint.setOnClickListener(v -> com.zxdesigner.util.StoragePermissionHelper.requestStorageAccess(this));
+        }
         body.addView(storageHint);
 
         ScrollView scroll = Responsive.wrapScrollable(this, body);

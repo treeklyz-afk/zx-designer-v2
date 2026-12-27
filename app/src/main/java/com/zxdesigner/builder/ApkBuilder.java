@@ -152,42 +152,25 @@ public class ApkBuilder {
                 return;
             }
 
-            // Invoke bundled native aapt2/zipalign (from nativeLibraryDir on Android 10+ arm64-v8a)
-            File script = new File(srcRoot, "zx_build.sh");
-            File tcDir = toolchain.getExtractedToolchainDir();
-            ProcessBuilder pb = new ProcessBuilder("sh", script.getAbsolutePath(), srcRoot.getAbsolutePath(), tcDir.getAbsolutePath());
-            File aaptBin = toolchain.getNativeAapt2();
-            File zipalignBin = toolchain.getNativeZipalign();
-            if (aaptBin != null) pb.environment().put("AAPT2_BIN", aaptBin.getAbsolutePath());
-            if (zipalignBin != null) pb.environment().put("ZIPALIGN_BIN", zipalignBin.getAbsolutePath());
-            pb.redirectErrorStream(true);
-            Process proc = pb.start();
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
-                String line;
-                while ((line = br.readLine()) != null) {
-                    boolean isErr = line.toLowerCase().contains("error") || line.toLowerCase().contains("exception");
-                    log(listener, fullLog, line, isErr, false);
-                    if (line.contains("[3/7]")) stage(listener, fullLog, 5, 74, "Compiling Java with ECJ...");
-                    if (line.contains("[4/7]")) stage(listener, fullLog, 6, 82, "Packaging DEX into APK...");
-                    if (line.contains("[7/7]")) stage(listener, fullLog, 7, 90, "Signing APK...");
+            // Run 100% shell-free in-process APK compilation (aapt2 + ECJ DexClassLoader + D8 DexClassLoader + pure Java Zip + zipalign + apksig)
+            File apkOut = LocalApkCompiler.compile(ctx, srcRoot, toolchain, new LocalApkCompiler.Callback() {
+                @Override public void onStage(int stageIndex, String stageName, int percent) {
+                    listener.onStageChanged(stageIndex, stageName, percent);
+                    fullLog.append("[").append(stageName).append("]\n");
                 }
-            }
-            int code = proc.waitFor();
-            if (code != 0) {
-                fail(listener, fullLog, start, "Local build exited with code " + code + ". See logs above for exact compiler error.", "zx_build.sh", 1);
-                return;
-            }
+                @Override public void onLog(String line, boolean isError, boolean isWarning) {
+                    log(listener, fullLog, line, isError, isWarning);
+                }
+            });
 
             // Stage 9: Verify output APK exists and is non-empty
-            stage(listener, fullLog, 8, 98, "Verifying signed APK output...");
-            File apkOut = new File(srcRoot, "build_zx/output-debug.apk");
-            if (!apkOut.exists() || apkOut.length() < 1024) {
+            if (apkOut == null || !apkOut.exists() || apkOut.length() < 1024) {
                 fail(listener, fullLog, start, "APK verification failed: output file missing or corrupted.", "output-debug.apk", 0);
                 return;
             }
             long duration = System.currentTimeMillis() - start;
             log(listener, fullLog, "✓ APK VERIFIED: " + apkOut.getName() + " (" + (apkOut.length() / 1024) + " KB) in " + (duration / 1000.0) + "s", false, false);
-            listener.onSuccess(apkOut, zipOut, duration, "Verified v1/v2 signed APK ready to install.");
+            listener.onSuccess(apkOut, zipOut, duration, "Verified v1/v2/v3 signed APK ready to install.");
         } catch (Exception e) {
             fail(listener, fullLog, start, e.getClass().getSimpleName() + ": " + e.getMessage(), "ApkBuilder.java", 0);
         }
