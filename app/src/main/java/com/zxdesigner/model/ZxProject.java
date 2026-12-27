@@ -34,10 +34,14 @@ public class ZxProject implements Serializable {
     public List<ZxAssetSpec> assets = new ArrayList<>();
     public List<ZxLibrarySpec> libraries = new ArrayList<>();
     public List<ZxApiEndpointSpec> apis = new ArrayList<>();
+    public List<ZxComponentSpec> components = new ArrayList<>();
     public List<String> permissions = new ArrayList<>();
 
     public ZxProject() {
         permissions.add("android.permission.INTERNET");
+        components.add(new ZxComponentSpec("SharedPreferences", "prefs", "Local key-value storage", "#2CA5E2"));
+        components.add(new ZxComponentSpec("Intent", "intent", "Screen & external navigation", "#6C5CE7"));
+        components.add(new ZxComponentSpec("Dialog", "dialog", "Alerts & confirmation popups", "#00E5FF"));
     }
 
     public ZxActivitySpec findActivityById(String activityId) {

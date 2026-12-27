@@ -386,7 +386,7 @@ public final class ProjectCodeGenerator {
                 sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp);\n\n");
             }
         }
-        // Emit Sketchware-style visual logic blocks bound to onCreate
+        // Emit Sketchware-style visual logic blocks bound to onCreate and onClick:<widgetId>
         if (act.eventLogic != null) {
             for (com.zxdesigner.model.ZxEventLogic ev : act.eventLogic) {
                 if ("onCreate".equals(ev.eventName) && ev.blocks != null) {
@@ -394,6 +394,20 @@ public final class ProjectCodeGenerator {
                     for (com.zxdesigner.model.ZxLogicBlock b : ev.blocks) {
                         String code = com.zxdesigner.logic.LogicBlockCatalog.toJavaSnippet(b);
                         if (!code.isEmpty()) sb.append("        ").append(code).append("\n");
+                    }
+                } else if (ev.eventName != null && ev.eventName.startsWith("onClick:") && ev.blocks != null && !ev.blocks.isEmpty()) {
+                    String wid = ev.eventName.substring("onClick:".length());
+                    int idx = -1;
+                    for (int k = 0; k < act.widgets.size(); k++) {
+                        if (wid.equals(act.widgets.get(k).id)) { idx = k; break; }
+                    }
+                    if (idx >= 0) {
+                        sb.append("        w").append(idx).append(".setOnClickListener(v -> {\n");
+                        for (com.zxdesigner.model.ZxLogicBlock b : ev.blocks) {
+                            String code = com.zxdesigner.logic.LogicBlockCatalog.toJavaSnippet(b);
+                            if (!code.isEmpty()) sb.append("            ").append(code).append("\n");
+                        }
+                        sb.append("        });\n");
                     }
                 }
             }

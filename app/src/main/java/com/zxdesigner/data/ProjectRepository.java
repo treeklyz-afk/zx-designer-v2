@@ -173,6 +173,7 @@ public class ProjectRepository {
                 if (p.assets == null) p.assets = new ArrayList<>();
                 if (p.libraries == null) p.libraries = new ArrayList<>();
                 if (p.apis == null) p.apis = new ArrayList<>();
+                if (p.components == null) p.components = new ArrayList<>();
                 if (p.permissions == null) p.permissions = new ArrayList<>();
             }
             return p;

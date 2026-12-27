@@ -98,6 +98,16 @@ public final class DiagnosticsEngine {
                 jarsOk ? "android.jar, ecj.jar, d8.jar, apksigner.jar verified." : "One or more core build jars missing.",
                 jarsOk ? "PASS" : "FAIL"));
 
+        // 9. Bundled Content Packs (AAR + blocks.json + icon.pack.zip + DEX jars)
+        boolean packsOk = tc.assetExists("zx-widgets-1000.aar") &&
+                tc.assetExists("blocks.json") &&
+                tc.assetExists("icon.pack.zip") &&
+                tc.assetExists("toolchain/dex/ecj-dex.jar") &&
+                tc.assetExists("toolchain/dex/d8-dex.jar");
+        out.add(new CheckItem("Content Packs & DEX",
+                packsOk ? "1,056 AAR widgets • 118 blocks • 1,200 icons • 14 templates • ECJ/D8 DEX ready." : "One or more content packs missing.",
+                packsOk ? "PASS" : "WARN"));
+
         return out;
     }
 

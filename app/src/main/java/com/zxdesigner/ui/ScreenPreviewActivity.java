@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -15,18 +16,20 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-
-import com.zxdesigner.R;
 import com.zxdesigner.ZxApplication;
+import com.zxdesigner.logic.BlockRuntimeEngine;
 import com.zxdesigner.model.ZxActionSpec;
 import com.zxdesigner.model.ZxActivitySpec;
 import com.zxdesigner.model.ZxProject;
 import com.zxdesigner.model.ZxThemeSpec;
 import com.zxdesigner.model.ZxWidgetSpec;
 import com.zxdesigner.util.ColorUtil;
+import com.zxdesigner.util.Responsive;
 import com.zxdesigner.util.UiKit;
 import com.zxdesigner.widget.WidgetViewFactory;
 
@@ -38,9 +41,9 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * Screen 14 — Live Interactive Screen Preview.
- * Renders the actual project JSON schema with working button actions,
- * screen-to-screen navigation, animations, inputs, cards, and theme.
+ * Screen 14 — REAL-TIME Live Preview with Sketchware Block Execution Engine!
+ * Runs onCreate, onResume, onClick:<widgetId>, and onSwitch:<widgetId> logic blocks live,
+ * with a toggleable Runtime Console overlay showing every block firing in real time.
  */
 public class ScreenPreviewActivity extends BaseZxActivity {
     private static final float VIRTUAL_W = 360f;
@@ -48,9 +51,15 @@ public class ScreenPreviewActivity extends BaseZxActivity {
 
     private ZxProject project;
     private ZxActivitySpec current;
+    private BlockRuntimeEngine runtime;
     private final Deque<String> backStack = new ArrayDeque<>();
+    private final StringBuilder consoleBuf = new StringBuilder();
+    private boolean showConsole = false;
+
     private FrameLayout stage;
     private LinearLayout screenStrip;
+    private TextView consoleTv;
+    private ScrollView consoleScroll;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,14 +72,43 @@ public class ScreenPreviewActivity extends BaseZxActivity {
         if (current == null) current = project.findStartActivity();
         if (current == null) { finish(); return; }
 
-        LinearLayout root = UiKit.makeRootVertical(this);
-        root.addView(UiKit.makeTopBar(this, "Live Preview", project.appName + " • Interactive", "Back", v -> {
-            if (!backStack.isEmpty()) {
-                ZxActivitySpec prev = project.findActivityById(backStack.pop());
-                if (prev != null) { current = prev; renderPreview(); return; }
+        runtime = new BlockRuntimeEngine(this, project, new BlockRuntimeEngine.RuntimeHost() {
+            @Override public void navigateToActivity(String target) {
+                ZxActivitySpec found = project.findActivityById(target);
+                if (found == null) {
+                    for (ZxActivitySpec a : project.activities) {
+                        if (a.name.equalsIgnoreCase(target) || a.displayTitle.equalsIgnoreCase(target)) {
+                            found = a; break;
+                        }
+                    }
+                }
+                if (found != null && found.enabled) {
+                    backStack.push(current.id);
+                    current = found;
+                    renderPreview(true);
+                } else {
+                    appendLog("Screen not found: " + target, true);
+                }
             }
-            finish();
-        }));
+            @Override public void goBack() {
+                if (!backStack.isEmpty()) {
+                    ZxActivitySpec prev = project.findActivityById(backStack.pop());
+                    if (prev != null) { current = prev; renderPreview(false); return; }
+                }
+                Toast.makeText(ScreenPreviewActivity.this, "Back pressed at root screen", Toast.LENGTH_SHORT).show();
+            }
+            @Override public void logConsole(String message, boolean isError) {
+                appendLog(message, isError);
+            }
+        });
+
+        LinearLayout root = UiKit.makeRootVertical(this);
+        root.addView(UiKit.makeTopBar(this, "Live Preview",
+                project.appName + " • Real-Time Blocks",
+                "Logs", v -> {
+                    showConsole = !showConsole;
+                    consoleScroll.setVisibility(showConsole ? View.VISIBLE : View.GONE);
+                }));
 
         HorizontalScrollView hsv = new HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
@@ -85,13 +123,37 @@ public class ScreenPreviewActivity extends BaseZxActivity {
         stage.setBackgroundColor(Color.parseColor("#030507"));
         stage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if ((r - l) != (or - ol) || (b - t) != (ob - ot)) {
-                v.post(this::renderPreview);
+                v.post(() -> renderPreview(false));
             }
         });
         root.addView(stage, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        setContentView(root);
 
-        renderPreview();
+        // Collapsible Real-Time Block Console
+        consoleScroll = new ScrollView(this);
+        consoleScroll.setBackgroundColor(Color.parseColor("#070A0F"));
+        consoleScroll.setVisibility(View.GONE);
+        consoleTv = new TextView(this);
+        consoleTv.setTypeface(Typeface.MONOSPACE);
+        consoleTv.setTextSize(Responsive.safeSp(this, 10f));
+        consoleTv.setTextColor(UiKit.NEON);
+        int cp = ColorUtil.dp(this, 10);
+        consoleTv.setPadding(cp, cp, cp, cp);
+        consoleTv.setText("Real-time block console ready.\n");
+        consoleScroll.addView(consoleTv);
+        root.addView(consoleScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ColorUtil.dp(this, 130)));
+
+        setContentView(root);
+        renderPreview(true);
+    }
+
+    private void appendLog(String msg, boolean err) {
+        runOnUiThread(() -> {
+            consoleBuf.append(err ? "✕ " : "").append(msg).append('\n');
+            if (consoleTv != null) {
+                consoleTv.setText(consoleBuf.toString());
+                consoleScroll.post(() -> consoleScroll.fullScroll(View.FOCUS_DOWN));
+            }
+        });
     }
 
     private void renderStrip() {
@@ -106,23 +168,24 @@ public class ScreenPreviewActivity extends BaseZxActivity {
                 if (!a.id.equals(current.id)) {
                     backStack.push(current.id);
                     current = a;
-                    renderPreview();
+                    renderPreview(true);
                 }
             });
             screenStrip.addView(tv, lp);
         }
     }
 
-    private void renderPreview() {
+    private void renderPreview(boolean runOnCreate) {
         renderStrip();
         stage.removeAllViews();
+        runtime.resetViews();
         ZxThemeSpec theme = current.useCustomTheme ? current.themeOverride : project.globalTheme;
 
         int aw = stage.getWidth() > 0 ? stage.getWidth() : getResources().getDisplayMetrics().widthPixels;
         int ah = stage.getHeight() > 0 ? stage.getHeight() : (getResources().getDisplayMetrics().heightPixels * 3 / 4);
-        int[] fit = com.zxdesigner.util.Responsive.fitPhoneFrame(aw, ah);
-        int fw = fit[0];
-        int fh = fit[1];
+        int[] fit = Responsive.fitPhoneFrame(aw, ah);
+        int fw = fit[0], fh = fit[1];
+
         FrameLayout phone = new FrameLayout(this);
         if ("GRADIENT".equals(theme.backgroundType)) {
             phone.setBackground(ColorUtil.gradientRect(
@@ -154,9 +217,22 @@ public class ScreenPreviewActivity extends BaseZxActivity {
         for (ZxWidgetSpec w : sorted) {
             if (!w.visible) continue;
             View v = WidgetViewFactory.build(this, w, theme, true);
-            if (w.action != null && !ZxActionSpec.NONE.equals(w.action.type)) {
-                v.setOnClickListener(clicked -> handleAction(w.action));
+            runtime.bindView(w, v);
+
+            if (v instanceof Switch) {
+                ((Switch) v).setOnCheckedChangeListener((btn, checked) -> {
+                    runtime.executeEvent(current, "onSwitch:" + w.id);
+                    runtime.executeEvent(current, "onClick:" + w.id);
+                });
+            } else {
+                v.setOnClickListener(clicked -> {
+                    int fired = runtime.executeEvent(current, "onClick:" + w.id);
+                    if (fired == 0 && w.action != null && !ZxActionSpec.NONE.equals(w.action.type)) {
+                        handleAction(w.action);
+                    }
+                });
             }
+
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     Math.max(24, Math.round(w.width * sx)),
                     Math.max(16, Math.round(w.height * sy)));
@@ -167,7 +243,6 @@ public class ScreenPreviewActivity extends BaseZxActivity {
 
         stage.addView(phone, new FrameLayout.LayoutParams(fw, fh, Gravity.CENTER));
 
-        // Play configured screen transition animation
         if ("SCALE".equals(theme.transitionAnimation) || "ZOOM".equals(theme.transitionAnimation)) {
             ScaleAnimation sa = new ScaleAnimation(0.92f, 1f, 0.92f, 1f,
                     ScaleAnimation.RELATIVE_TO_SELF, 0.5f, ScaleAnimation.RELATIVE_TO_SELF, 0.5f);
@@ -178,6 +253,10 @@ public class ScreenPreviewActivity extends BaseZxActivity {
             aa.setDuration(Math.max(150, theme.animationDurationMs));
             phone.startAnimation(aa);
         }
+
+        if (runOnCreate) {
+            runtime.executeEvent(current, "onCreate");
+        }
     }
 
     private void handleAction(ZxActionSpec a) {
@@ -186,14 +265,14 @@ public class ScreenPreviewActivity extends BaseZxActivity {
             if (target != null && target.enabled) {
                 backStack.push(current.id);
                 current = target;
-                renderPreview();
+                renderPreview(true);
             } else {
                 Toast.makeText(this, "Target activity is disabled or missing.", Toast.LENGTH_SHORT).show();
             }
         } else if (ZxActionSpec.GO_BACK.equals(a.type)) {
             if (!backStack.isEmpty()) {
                 ZxActivitySpec prev = project.findActivityById(backStack.pop());
-                if (prev != null) { current = prev; renderPreview(); }
+                if (prev != null) { current = prev; renderPreview(false); }
             } else {
                 Toast.makeText(this, "Back pressed (at root preview screen).", Toast.LENGTH_SHORT).show();
             }
@@ -201,7 +280,13 @@ public class ScreenPreviewActivity extends BaseZxActivity {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(a.target))); }
             catch (Exception e) { Toast.makeText(this, "Cannot open URL: " + a.target, Toast.LENGTH_SHORT).show(); }
         } else {
-            Toast.makeText(this, "Preview action: " + a.summary(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Action: " + a.summary(), Toast.LENGTH_SHORT).show();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (runtime != null) runtime.cleanup();
     }
 }

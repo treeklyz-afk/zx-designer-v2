@@ -1,0 +1,1118 @@
+{
+  "schemaVersion": "2.4.0",
+  "totalBlocks": 118,
+  "categories": [
+    {
+      "name": "Variable",
+      "color": "#EE7D16"
+    },
+    {
+      "name": "List",
+      "color": "#CC5B22"
+    },
+    {
+      "name": "Control",
+      "color": "#E1A91A"
+    },
+    {
+      "name": "Operator",
+      "color": "#5CB712"
+    },
+    {
+      "name": "View",
+      "color": "#4A6CD4"
+    },
+    {
+      "name": "Component",
+      "color": "#2CA5E2"
+    },
+    {
+      "name": "Intent",
+      "color": "#6C5CE7"
+    },
+    {
+      "name": "File",
+      "color": "#00B894"
+    },
+    {
+      "name": "Network",
+      "color": "#0984E3"
+    },
+    {
+      "name": "Firebase",
+      "color": "#FF7600"
+    },
+    {
+      "name": "Supabase",
+      "color": "#00FF87"
+    },
+    {
+      "name": "MoreBlock",
+      "color": "#D63031"
+    }
+  ],
+  "blocks": [
+    {
+      "opcode": "SET_STRING",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "Set String",
+      "hint1": "Variable name",
+      "hint2": "Text value",
+      "javaTemplate": "String {p1} = \"{p2}\";"
+    },
+    {
+      "opcode": "SET_NUMBER",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "Set Number",
+      "hint1": "Variable name",
+      "hint2": "Number value",
+      "javaTemplate": "double {p1} = {p2};"
+    },
+    {
+      "opcode": "SET_BOOLEAN",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "Set Boolean",
+      "hint1": "Variable name",
+      "hint2": "true / false",
+      "javaTemplate": "boolean {p1} = {p2};"
+    },
+    {
+      "opcode": "ADD_NUMBER",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "Add to Number (+)",
+      "hint1": "Variable name",
+      "hint2": "Amount",
+      "javaTemplate": "{p1} += {p2};"
+    },
+    {
+      "opcode": "SUB_NUMBER",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "Subtract Number (-)",
+      "hint1": "Variable name",
+      "hint2": "Amount",
+      "javaTemplate": "{p1} -= {p2};"
+    },
+    {
+      "opcode": "MUL_NUMBER",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "Multiply Number (*)",
+      "hint1": "Variable name",
+      "hint2": "Factor",
+      "javaTemplate": "{p1} *= {p2};"
+    },
+    {
+      "opcode": "DIV_NUMBER",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "Divide Number (/)",
+      "hint1": "Variable name",
+      "hint2": "Divisor",
+      "javaTemplate": "if ({p2} != 0) {p1} /= {p2};"
+    },
+    {
+      "opcode": "JOIN_STRINGS",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "Join Strings",
+      "hint1": "Target variable",
+      "hint2": "Text to append",
+      "javaTemplate": "{p1} = {p1} + \"{p2}\";"
+    },
+    {
+      "opcode": "TRIM_STRING",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "Trim String",
+      "hint1": "Variable name",
+      "hint2": "",
+      "javaTemplate": "{p1} = {p1}.trim();"
+    },
+    {
+      "opcode": "UPPER_STRING",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "To Uppercase",
+      "hint1": "Variable name",
+      "hint2": "",
+      "javaTemplate": "{p1} = {p1}.toUpperCase();"
+    },
+    {
+      "opcode": "LOWER_STRING",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "To Lowercase",
+      "hint1": "Variable name",
+      "hint2": "",
+      "javaTemplate": "{p1} = {p1}.toLowerCase();"
+    },
+    {
+      "opcode": "REPLACE_TEXT",
+      "category": "Variable",
+      "color": "#EE7D16",
+      "title": "Replace Text",
+      "hint1": "Target|Old",
+      "hint2": "New text",
+      "javaTemplate": "// replace {p1} -> {p2}"
+    },
+    {
+      "opcode": "LIST_ADD",
+      "category": "List",
+      "color": "#CC5B22",
+      "title": "List Add Item",
+      "hint1": "List name",
+      "hint2": "Value",
+      "javaTemplate": "{p1}.add(\"{p2}\");"
+    },
+    {
+      "opcode": "LIST_ADD_AT",
+      "category": "List",
+      "color": "#CC5B22",
+      "title": "List Add At Index",
+      "hint1": "List name",
+      "hint2": "Index|Value",
+      "javaTemplate": "// {p1}.add({p2});"
+    },
+    {
+      "opcode": "LIST_REMOVE",
+      "category": "List",
+      "color": "#CC5B22",
+      "title": "List Remove At",
+      "hint1": "List name",
+      "hint2": "Index",
+      "javaTemplate": "{p1}.remove({p2});"
+    },
+    {
+      "opcode": "LIST_CLEAR",
+      "category": "List",
+      "color": "#CC5B22",
+      "title": "List Clear All",
+      "hint1": "List name",
+      "hint2": "",
+      "javaTemplate": "{p1}.clear();"
+    },
+    {
+      "opcode": "LIST_SIZE",
+      "category": "List",
+      "color": "#CC5B22",
+      "title": "List Size -> Toast",
+      "hint1": "List name",
+      "hint2": "",
+      "javaTemplate": "Toast.makeText(this, \"Size: \" + {p1}.size(), Toast.LENGTH_SHORT).show();"
+    },
+    {
+      "opcode": "LIST_SORT",
+      "category": "List",
+      "color": "#CC5B22",
+      "title": "List Sort A-Z",
+      "hint1": "List name",
+      "hint2": "",
+      "javaTemplate": "java.util.Collections.sort({p1});"
+    },
+    {
+      "opcode": "LIST_REVERSE",
+      "category": "List",
+      "color": "#CC5B22",
+      "title": "List Reverse",
+      "hint1": "List name",
+      "hint2": "",
+      "javaTemplate": "java.util.Collections.reverse({p1});"
+    },
+    {
+      "opcode": "LIST_SHUFFLE",
+      "category": "List",
+      "color": "#CC5B22",
+      "title": "List Shuffle",
+      "hint1": "List name",
+      "hint2": "",
+      "javaTemplate": "java.util.Collections.shuffle({p1});"
+    },
+    {
+      "opcode": "LIST_CONTAINS",
+      "category": "List",
+      "color": "#CC5B22",
+      "title": "List Contains Check",
+      "hint1": "List name",
+      "hint2": "Search item",
+      "javaTemplate": "// contains {p2}"
+    },
+    {
+      "opcode": "IF_EQUALS",
+      "category": "Control",
+      "color": "#E1A91A",
+      "title": "If Var == Value (Toast)",
+      "hint1": "Variable",
+      "hint2": "Expected=ToastMsg",
+      "javaTemplate": "if (\"{p2}\".startsWith(String.valueOf({p1}))) {}"
+    },
+    {
+      "opcode": "IF_NOT_EMPTY",
+      "category": "Control",
+      "color": "#E1A91A",
+      "title": "If Field Not Empty",
+      "hint1": "Widget/Var",
+      "hint2": "Message if valid",
+      "javaTemplate": "if (!\"{p1}\".isEmpty()) Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show();"
+    },
+    {
+      "opcode": "IF_EMPTY",
+      "category": "Control",
+      "color": "#E1A91A",
+      "title": "If Field Empty (Warn)",
+      "hint1": "Widget/Var",
+      "hint2": "Warning toast",
+      "javaTemplate": "Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show();"
+    },
+    {
+      "opcode": "IF_ELSE_TOAST",
+      "category": "Control",
+      "color": "#E1A91A",
+      "title": "If / Else Toast",
+      "hint1": "Condition var",
+      "hint2": "TrueMsg|FalseMsg",
+      "javaTemplate": "// if/else {p1}"
+    },
+    {
+      "opcode": "REPEAT_TIMES",
+      "category": "Control",
+      "color": "#E1A91A",
+      "title": "Repeat N Times",
+      "hint1": "Count (e.g. 3)",
+      "hint2": "Toast message",
+      "javaTemplate": "for (int i = 0; i < {p1}; i++) { /* {p2} */ }"
+    },
+    {
+      "opcode": "DELAY_MS",
+      "category": "Control",
+      "color": "#E1A91A",
+      "title": "After Delay (ms)",
+      "hint1": "Milliseconds (500)",
+      "hint2": "Toast message",
+      "javaTemplate": "new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show(), {p1});"
+    },
+    {
+      "opcode": "RUN_UI",
+      "category": "Control",
+      "color": "#E1A91A",
+      "title": "Run on UI Thread",
+      "hint1": "Toast message",
+      "hint2": "",
+      "javaTemplate": "runOnUiThread(() -> Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show());"
+    },
+    {
+      "opcode": "TRY_CATCH",
+      "category": "Control",
+      "color": "#E1A91A",
+      "title": "Try / Catch Guard",
+      "hint1": "Action note",
+      "hint2": "Fallback toast",
+      "javaTemplate": "try { /* {p1} */ } catch (Exception e) { Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show(); }"
+    },
+    {
+      "opcode": "STOP_TIMER",
+      "category": "Control",
+      "color": "#E1A91A",
+      "title": "Stop Active Timer",
+      "hint1": "Timer name",
+      "hint2": "",
+      "javaTemplate": "// timer.cancel();"
+    },
+    {
+      "opcode": "RETURN_EARLY",
+      "category": "Control",
+      "color": "#E1A91A",
+      "title": "Return Early",
+      "hint1": "",
+      "hint2": "",
+      "javaTemplate": "return;"
+    },
+    {
+      "opcode": "OP_RANDOM",
+      "category": "Operator",
+      "color": "#5CB712",
+      "title": "Random Number -> Toast",
+      "hint1": "Min (1)",
+      "hint2": "Max (100)",
+      "javaTemplate": "Toast.makeText(this, String.valueOf(new java.util.Random().nextInt(100)), Toast.LENGTH_SHORT).show();"
+    },
+    {
+      "opcode": "OP_TIMESTAMP",
+      "category": "Operator",
+      "color": "#5CB712",
+      "title": "Current Timestamp",
+      "hint1": "Var name",
+      "hint2": "",
+      "javaTemplate": "long {p1} = System.currentTimeMillis();"
+    },
+    {
+      "opcode": "OP_FORMAT_NUM",
+      "category": "Operator",
+      "color": "#5CB712",
+      "title": "Format Currency (\u20b9)",
+      "hint1": "Amount",
+      "hint2": "",
+      "javaTemplate": "Toast.makeText(this, \"\u20b9\" + \"{p1}\", Toast.LENGTH_SHORT).show();"
+    },
+    {
+      "opcode": "OP_LENGTH",
+      "category": "Operator",
+      "color": "#5CB712",
+      "title": "String Length -> Toast",
+      "hint1": "Text or Var",
+      "hint2": "",
+      "javaTemplate": "Toast.makeText(this, \"Length: \" + \"{p1}\".length(), Toast.LENGTH_SHORT).show();"
+    },
+    {
+      "opcode": "OP_CONTAINS",
+      "category": "Operator",
+      "color": "#5CB712",
+      "title": "Text Contains Check",
+      "hint1": "Text",
+      "hint2": "Search word",
+      "javaTemplate": "// \"{p1}\".contains(\"{p2}\")"
+    },
+    {
+      "opcode": "OP_MATH_ADD",
+      "category": "Operator",
+      "color": "#5CB712",
+      "title": "Add Two Numbers",
+      "hint1": "A",
+      "hint2": "B",
+      "javaTemplate": "// A + B"
+    },
+    {
+      "opcode": "OP_MATH_PCT",
+      "category": "Operator",
+      "color": "#5CB712",
+      "title": "Calculate Percentage",
+      "hint1": "Part",
+      "hint2": "Total",
+      "javaTemplate": "// (part / total) * 100"
+    },
+    {
+      "opcode": "OP_IS_EMAIL",
+      "category": "Operator",
+      "color": "#5CB712",
+      "title": "Validate Email Format",
+      "hint1": "Email var",
+      "hint2": "Error toast",
+      "javaTemplate": "if (!android.util.Patterns.EMAIL_ADDRESS.matcher(\"{p1}\").matches()) Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show();"
+    },
+    {
+      "opcode": "SET_TEXT",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Set Text",
+      "hint1": "Widget label",
+      "hint2": "New text",
+      "javaTemplate": "// setText {p1} -> \"{p2}\""
+    },
+    {
+      "opcode": "APPEND_TEXT",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Append Text",
+      "hint1": "Widget label",
+      "hint2": "Suffix",
+      "javaTemplate": "// append {p1}"
+    },
+    {
+      "opcode": "GET_TEXT",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Get Text -> Var",
+      "hint1": "Widget label",
+      "hint2": "Var name",
+      "javaTemplate": "// read {p1} into {p2}"
+    },
+    {
+      "opcode": "SET_HINT",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Set Input Hint",
+      "hint1": "Widget label",
+      "hint2": "Hint text",
+      "javaTemplate": "// setHint {p1} -> \"{p2}\""
+    },
+    {
+      "opcode": "SET_TEXT_COLOR",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Set Text Color",
+      "hint1": "Widget label",
+      "hint2": "HEX (#00FF87)",
+      "javaTemplate": "// setTextColor {p1} -> {p2}"
+    },
+    {
+      "opcode": "SET_TEXT_SIZE",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Set Text Size (sp)",
+      "hint1": "Widget label",
+      "hint2": "Size (e.g. 20)",
+      "javaTemplate": "// setTextSize {p1} -> {p2}"
+    },
+    {
+      "opcode": "SET_BG_COLOR",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Set Background Color",
+      "hint1": "Widget label",
+      "hint2": "HEX (#14241C)",
+      "javaTemplate": "// setBg {p1} -> {p2}"
+    },
+    {
+      "opcode": "SET_VISIBILITY",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Set Visibility",
+      "hint1": "Widget label",
+      "hint2": "VISIBLE / INVISIBLE / GONE",
+      "javaTemplate": "// visibility {p1} -> {p2}"
+    },
+    {
+      "opcode": "TOGGLE_VISIBILITY",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Toggle Show / Hide",
+      "hint1": "Widget label",
+      "hint2": "",
+      "javaTemplate": "// toggle {p1}"
+    },
+    {
+      "opcode": "SET_ENABLED",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Set Enabled",
+      "hint1": "Widget label",
+      "hint2": "true / false",
+      "javaTemplate": "// enabled {p1} -> {p2}"
+    },
+    {
+      "opcode": "SET_ALPHA",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Set Opacity (0.0-1.0)",
+      "hint1": "Widget label",
+      "hint2": "Alpha (e.g. 0.5)",
+      "javaTemplate": "// alpha {p1} -> {p2}"
+    },
+    {
+      "opcode": "SET_PROGRESS",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Set Progress Value",
+      "hint1": "Widget label",
+      "hint2": "0 - 100",
+      "javaTemplate": "// progress {p1} -> {p2}"
+    },
+    {
+      "opcode": "SET_CHECKED",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Set Switch/Check",
+      "hint1": "Widget label",
+      "hint2": "true / false",
+      "javaTemplate": "// checked {p1} -> {p2}"
+    },
+    {
+      "opcode": "SET_ROTATION",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Rotate View (deg)",
+      "hint1": "Widget label",
+      "hint2": "Degrees (e.g. 15)",
+      "javaTemplate": "// rotation {p1} -> {p2}"
+    },
+    {
+      "opcode": "ANIMATE_PULSE",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Animate Pulse",
+      "hint1": "Widget label",
+      "hint2": "",
+      "javaTemplate": "// pulse anim {p1}"
+    },
+    {
+      "opcode": "ANIMATE_FADE_IN",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Animate Fade In",
+      "hint1": "Widget label",
+      "hint2": "Duration ms (350)",
+      "javaTemplate": "// fadeIn {p1}"
+    },
+    {
+      "opcode": "ANIMATE_BOUNCE",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Animate Bounce",
+      "hint1": "Widget label",
+      "hint2": "",
+      "javaTemplate": "// bounce {p1}"
+    },
+    {
+      "opcode": "HIDE_KEYBOARD",
+      "category": "View",
+      "color": "#4A6CD4",
+      "title": "Hide Soft Keyboard",
+      "hint1": "",
+      "hint2": "",
+      "javaTemplate": "// hideKeyboard()"
+    },
+    {
+      "opcode": "SHOW_TOAST",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "Show Toast",
+      "hint1": "Message text",
+      "hint2": "",
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
+    },
+    {
+      "opcode": "SHOW_TOAST_LONG",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "Show Long Toast",
+      "hint1": "Message text",
+      "hint2": "",
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_LONG).show();"
+    },
+    {
+      "opcode": "SHOW_SNACKBAR",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "Show Snackbar",
+      "hint1": "Message text",
+      "hint2": "Action label",
+      "javaTemplate": "// Snackbar \"{p1}\""
+    },
+    {
+      "opcode": "SHOW_DIALOG",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "Show Alert Dialog",
+      "hint1": "Title",
+      "hint2": "Message",
+      "javaTemplate": "new android.app.AlertDialog.Builder(this).setTitle(\"{p1}\").setMessage(\"{p2}\").setPositiveButton(\"OK\", null).show();"
+    },
+    {
+      "opcode": "SHOW_CONFIRM",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "Confirm Dialog (Yes/No)",
+      "hint1": "Title",
+      "hint2": "Question",
+      "javaTemplate": "new android.app.AlertDialog.Builder(this).setTitle(\"{p1}\").setMessage(\"{p2}\").setPositiveButton(\"Yes\", null).setNegativeButton(\"No\", null).show();"
+    },
+    {
+      "opcode": "COPY_CLIPBOARD",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "Copy to Clipboard",
+      "hint1": "Text to copy",
+      "hint2": "",
+      "javaTemplate": "((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText(\"ZX\", \"{p1}\"));"
+    },
+    {
+      "opcode": "VIBRATE",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "Vibrate Device (ms)",
+      "hint1": "Duration ms (80)",
+      "hint2": "",
+      "javaTemplate": "android.os.Vibrator v = (android.os.Vibrator)getSystemService(VIBRATOR_SERVICE); if (v != null) v.vibrate(80);"
+    },
+    {
+      "opcode": "SAVE_PREF",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "SharedPref Set",
+      "hint1": "Key name",
+      "hint2": "Value",
+      "javaTemplate": "getSharedPreferences(\"zx_prefs\", MODE_PRIVATE).edit().putString(\"{p1}\", \"{p2}\").apply();"
+    },
+    {
+      "opcode": "READ_PREF",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "SharedPref Get -> Toast",
+      "hint1": "Key name",
+      "hint2": "Default value",
+      "javaTemplate": "Toast.makeText(this, getSharedPreferences(\"zx_prefs\", MODE_PRIVATE).getString(\"{p1}\", \"{p2}\"), Toast.LENGTH_SHORT).show();"
+    },
+    {
+      "opcode": "REMOVE_PREF",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "SharedPref Remove",
+      "hint1": "Key name",
+      "hint2": "",
+      "javaTemplate": "getSharedPreferences(\"zx_prefs\", MODE_PRIVATE).edit().remove(\"{p1}\").apply();"
+    },
+    {
+      "opcode": "CLEAR_PREFS",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "SharedPref Clear All",
+      "hint1": "",
+      "hint2": "",
+      "javaTemplate": "getSharedPreferences(\"zx_prefs\", MODE_PRIVATE).edit().clear().apply();"
+    },
+    {
+      "opcode": "LOG_DEBUG",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "Log Debug (Console)",
+      "hint1": "Tag",
+      "hint2": "Message",
+      "javaTemplate": "android.util.Log.d(\"{p1}\", \"{p2}\");"
+    },
+    {
+      "opcode": "LOG_ERROR",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "Log Error (Console)",
+      "hint1": "Tag",
+      "hint2": "Message",
+      "javaTemplate": "android.util.Log.e(\"{p1}\", \"{p2}\");"
+    },
+    {
+      "opcode": "DEVICE_INFO",
+      "category": "Component",
+      "color": "#2CA5E2",
+      "title": "Show Device Info",
+      "hint1": "",
+      "hint2": "",
+      "javaTemplate": "Toast.makeText(this, android.os.Build.MODEL, Toast.LENGTH_SHORT).show();"
+    },
+    {
+      "opcode": "OPEN_SCREEN",
+      "category": "Intent",
+      "color": "#6C5CE7",
+      "title": "Open Screen / Activity",
+      "hint1": "Activity name",
+      "hint2": "",
+      "javaTemplate": "startActivity(new Intent(this, {p1}.class));"
+    },
+    {
+      "opcode": "OPEN_SCREEN_EXTRA",
+      "category": "Intent",
+      "color": "#6C5CE7",
+      "title": "Open Screen + Extra",
+      "hint1": "ActivityName|key",
+      "hint2": "value",
+      "javaTemplate": "// intent extra"
+    },
+    {
+      "opcode": "GO_BACK",
+      "category": "Intent",
+      "color": "#6C5CE7",
+      "title": "Close Screen (finish)",
+      "hint1": "",
+      "hint2": "",
+      "javaTemplate": "finish();"
+    },
+    {
+      "opcode": "OPEN_URL",
+      "category": "Intent",
+      "color": "#6C5CE7",
+      "title": "Open URL in Browser",
+      "hint1": "https://example.com",
+      "hint2": "",
+      "javaTemplate": "startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"{p1}\")));"
+    },
+    {
+      "opcode": "SHARE_TEXT",
+      "category": "Intent",
+      "color": "#6C5CE7",
+      "title": "Share Text Sheet",
+      "hint1": "Message to share",
+      "hint2": "",
+      "javaTemplate": "Intent si = new Intent(Intent.ACTION_SEND); si.setType(\"text/plain\"); si.putExtra(Intent.EXTRA_TEXT, \"{p1}\"); startActivity(Intent.createChooser(si, \"Share\"));"
+    },
+    {
+      "opcode": "DIAL_PHONE",
+      "category": "Intent",
+      "color": "#6C5CE7",
+      "title": "Dial Phone Number",
+      "hint1": "+919876543210",
+      "hint2": "",
+      "javaTemplate": "startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(\"tel:{p1}\")));"
+    },
+    {
+      "opcode": "SEND_EMAIL",
+      "category": "Intent",
+      "color": "#6C5CE7",
+      "title": "Send Email Intent",
+      "hint1": "support@example.com",
+      "hint2": "Subject",
+      "javaTemplate": "startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse(\"mailto:{p1}\")));"
+    },
+    {
+      "opcode": "OPEN_WHATSAPP",
+      "category": "Intent",
+      "color": "#6C5CE7",
+      "title": "Open WhatsApp Chat",
+      "hint1": "+919876543210",
+      "hint2": "Message",
+      "javaTemplate": "startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"https://wa.me/{p1}\")));"
+    },
+    {
+      "opcode": "OPEN_PLAYSTORE",
+      "category": "Intent",
+      "color": "#6C5CE7",
+      "title": "Open Play Store App",
+      "hint1": "com.package.name",
+      "hint2": "",
+      "javaTemplate": "startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"market://details?id={p1}\")));"
+    },
+    {
+      "opcode": "OPEN_APP",
+      "category": "Intent",
+      "color": "#6C5CE7",
+      "title": "Launch External App",
+      "hint1": "com.package.name",
+      "hint2": "",
+      "javaTemplate": "// getLaunchIntentForPackage"
+    },
+    {
+      "opcode": "FILE_WRITE",
+      "category": "File",
+      "color": "#00B894",
+      "title": "Write Text File",
+      "hint1": "filename.txt",
+      "hint2": "Content",
+      "javaTemplate": "// write file {p1}"
+    },
+    {
+      "opcode": "FILE_READ",
+      "category": "File",
+      "color": "#00B894",
+      "title": "Read File -> Toast",
+      "hint1": "filename.txt",
+      "hint2": "",
+      "javaTemplate": "// read file {p1}"
+    },
+    {
+      "opcode": "FILE_DELETE",
+      "category": "File",
+      "color": "#00B894",
+      "title": "Delete File",
+      "hint1": "filename.txt",
+      "hint2": "",
+      "javaTemplate": "// delete {p1}"
+    },
+    {
+      "opcode": "FILE_EXISTS",
+      "category": "File",
+      "color": "#00B894",
+      "title": "Check File Exists",
+      "hint1": "filename.txt",
+      "hint2": "",
+      "javaTemplate": "// exists {p1}"
+    },
+    {
+      "opcode": "JSON_PUT",
+      "category": "File",
+      "color": "#00B894",
+      "title": "JSON Put Key/Value",
+      "hint1": "Key",
+      "hint2": "Value",
+      "javaTemplate": "// json.put(\"{p1}\", \"{p2}\")"
+    },
+    {
+      "opcode": "JSON_GET",
+      "category": "File",
+      "color": "#00B894",
+      "title": "JSON Get Key -> Toast",
+      "hint1": "Key",
+      "hint2": "Fallback",
+      "javaTemplate": "// json.optString(\"{p1}\")"
+    },
+    {
+      "opcode": "MKDIR",
+      "category": "File",
+      "color": "#00B894",
+      "title": "Create Folder",
+      "hint1": "Folder path",
+      "hint2": "",
+      "javaTemplate": "new java.io.File(\"{p1}\").mkdirs();"
+    },
+    {
+      "opcode": "HTTP_GET",
+      "category": "Network",
+      "color": "#0984E3",
+      "title": "HTTP GET Request",
+      "hint1": "https://api.example.com/data",
+      "hint2": "",
+      "javaTemplate": "// HTTP GET {p1}"
+    },
+    {
+      "opcode": "HTTP_POST",
+      "category": "Network",
+      "color": "#0984E3",
+      "title": "HTTP POST JSON",
+      "hint1": "https://api.example.com/items",
+      "hint2": "{\"key\":\"val\"}",
+      "javaTemplate": "// HTTP POST {p1}"
+    },
+    {
+      "opcode": "HTTP_PUT",
+      "category": "Network",
+      "color": "#0984E3",
+      "title": "HTTP PUT JSON",
+      "hint1": "https://api.example.com/items/1",
+      "hint2": "{\"status\":\"ok\"}",
+      "javaTemplate": "// HTTP PUT {p1}"
+    },
+    {
+      "opcode": "HTTP_DELETE",
+      "category": "Network",
+      "color": "#0984E3",
+      "title": "HTTP DELETE",
+      "hint1": "https://api.example.com/items/1",
+      "hint2": "",
+      "javaTemplate": "// HTTP DELETE {p1}"
+    },
+    {
+      "opcode": "CHECK_ONLINE",
+      "category": "Network",
+      "color": "#0984E3",
+      "title": "Check Internet Status",
+      "hint1": "",
+      "hint2": "",
+      "javaTemplate": "// ConnectivityManager check"
+    },
+    {
+      "opcode": "DOWNLOAD_FILE",
+      "category": "Network",
+      "color": "#0984E3",
+      "title": "Download File URL",
+      "hint1": "https://example.com/file.zip",
+      "hint2": "file.zip",
+      "javaTemplate": "// Download {p1}"
+    },
+    {
+      "opcode": "PARSE_JSON",
+      "category": "Network",
+      "color": "#0984E3",
+      "title": "Parse JSON Response",
+      "hint1": "Var name",
+      "hint2": "Key path",
+      "javaTemplate": "// parse JSON {p1}.{p2}"
+    },
+    {
+      "opcode": "FB_LOGIN",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "Firebase Email Login",
+      "hint1": "Email var/value",
+      "hint2": "Password var/value",
+      "javaTemplate": "// FirebaseAuth.signInWithEmailAndPassword"
+    },
+    {
+      "opcode": "FB_REGISTER",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "Firebase Create Account",
+      "hint1": "Email",
+      "hint2": "Password",
+      "javaTemplate": "// FirebaseAuth.createUserWithEmailAndPassword"
+    },
+    {
+      "opcode": "FB_LOGOUT",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "Firebase Sign Out",
+      "hint1": "",
+      "hint2": "",
+      "javaTemplate": "// FirebaseAuth.signOut()"
+    },
+    {
+      "opcode": "FB_RESET_PW",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "Firebase Reset Email",
+      "hint1": "Email",
+      "hint2": "",
+      "javaTemplate": "// FirebaseAuth.sendPasswordResetEmail"
+    },
+    {
+      "opcode": "FB_PUSH",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "Firebase RTDB Push",
+      "hint1": "Path (e.g. items)",
+      "hint2": "Payload text",
+      "javaTemplate": "// RTDB push /{p1}"
+    },
+    {
+      "opcode": "FB_SET",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "Firebase RTDB Set",
+      "hint1": "Path (e.g. users/1)",
+      "hint2": "Value",
+      "javaTemplate": "// RTDB set /{p1}"
+    },
+    {
+      "opcode": "FB_READ",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "Firebase RTDB Read",
+      "hint1": "Path (e.g. config)",
+      "hint2": "",
+      "javaTemplate": "// RTDB read /{p1}"
+    },
+    {
+      "opcode": "FB_DELETE",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "Firebase RTDB Delete",
+      "hint1": "Path",
+      "hint2": "",
+      "javaTemplate": "// RTDB remove /{p1}"
+    },
+    {
+      "opcode": "FS_ADD_DOC",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "Firestore Add Doc",
+      "hint1": "Collection",
+      "hint2": "JSON data",
+      "javaTemplate": "// Firestore add {p1}"
+    },
+    {
+      "opcode": "FS_GET_COL",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "Firestore Get Collection",
+      "hint1": "Collection",
+      "hint2": "",
+      "javaTemplate": "// Firestore get {p1}"
+    },
+    {
+      "opcode": "FCM_SUB",
+      "category": "Firebase",
+      "color": "#FF7600",
+      "title": "FCM Subscribe Topic",
+      "hint1": "Topic name",
+      "hint2": "",
+      "javaTemplate": "// FCM subscribe {p1}"
+    },
+    {
+      "opcode": "SB_SIGN_IN",
+      "category": "Supabase",
+      "color": "#00FF87",
+      "title": "Supabase Sign In",
+      "hint1": "Email",
+      "hint2": "Password",
+      "javaTemplate": "// Supabase auth signIn"
+    },
+    {
+      "opcode": "SB_SIGN_UP",
+      "category": "Supabase",
+      "color": "#00FF87",
+      "title": "Supabase Sign Up",
+      "hint1": "Email",
+      "hint2": "Password",
+      "javaTemplate": "// Supabase auth signUp"
+    },
+    {
+      "opcode": "SB_SIGN_OUT",
+      "category": "Supabase",
+      "color": "#00FF87",
+      "title": "Supabase Sign Out",
+      "hint1": "",
+      "hint2": "",
+      "javaTemplate": "// Supabase auth signOut"
+    },
+    {
+      "opcode": "SB_SELECT",
+      "category": "Supabase",
+      "color": "#00FF87",
+      "title": "Supabase Table Select",
+      "hint1": "Table name",
+      "hint2": "Query (*)",
+      "javaTemplate": "// GET /rest/v1/{p1}?select=*"
+    },
+    {
+      "opcode": "SB_INSERT",
+      "category": "Supabase",
+      "color": "#00FF87",
+      "title": "Supabase Insert Row",
+      "hint1": "Table name",
+      "hint2": "JSON row",
+      "javaTemplate": "// POST /rest/v1/{p1}"
+    },
+    {
+      "opcode": "SB_UPDATE",
+      "category": "Supabase",
+      "color": "#00FF87",
+      "title": "Supabase Update Row",
+      "hint1": "Table?id=eq.1",
+      "hint2": "JSON patch",
+      "javaTemplate": "// PATCH /rest/v1/{p1}"
+    },
+    {
+      "opcode": "SB_DELETE",
+      "category": "Supabase",
+      "color": "#00FF87",
+      "title": "Supabase Delete Row",
+      "hint1": "Table?id=eq.1",
+      "hint2": "",
+      "javaTemplate": "// DELETE /rest/v1/{p1}"
+    },
+    {
+      "opcode": "SB_UPLOAD",
+      "category": "Supabase",
+      "color": "#00FF87",
+      "title": "Supabase Storage Upload",
+      "hint1": "Bucket/path",
+      "hint2": "File name",
+      "javaTemplate": "// Storage upload {p1}"
+    },
+    {
+      "opcode": "CUSTOM_JAVA",
+      "category": "MoreBlock",
+      "color": "#D63031",
+      "title": "Add Source Directly (Java)",
+      "hint1": "Java statement",
+      "hint2": "",
+      "javaTemplate": "{p1}"
+    },
+    {
+      "opcode": "CUSTOM_KOTLIN",
+      "category": "MoreBlock",
+      "color": "#D63031",
+      "title": "Add Source (Kotlin)",
+      "hint1": "Kotlin statement",
+      "hint2": "",
+      "javaTemplate": "// Kotlin: {p1}"
+    },
+    {
+      "opcode": "COMMENT",
+      "category": "MoreBlock",
+      "color": "#D63031",
+      "title": "Code Comment",
+      "hint1": "Note text",
+      "hint2": "",
+      "javaTemplate": "// {p1}"
+    },
+    {
+      "opcode": "TODO_NOTE",
+      "category": "MoreBlock",
+      "color": "#D63031",
+      "title": "TODO Marker",
+      "hint1": "Task reminder",
+      "hint2": "",
+      "javaTemplate": "// TODO: {p1}"
+    }
+  ]
+}

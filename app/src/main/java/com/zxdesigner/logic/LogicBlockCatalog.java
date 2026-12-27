@@ -1,110 +1,117 @@
 package com.zxdesigner.logic;
 
+import android.content.Context;
+
+import com.google.gson.Gson;
 import com.zxdesigner.model.ZxLogicBlock;
 
-import java.util.Arrays;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Color-coded Sketchware-style logic block catalog.
+ * Loads all 118+ Sketchware-style color-coded logic blocks dynamically from assets/blocks.json.
+ * Provides category filtering, search, and live Java snippet emission.
  */
 public final class LogicBlockCatalog {
-    public static class BlockSpec {
-        public final String opcode;
-        public final String category;
-        public final String colorHex;
-        public final String title;
-        public final String hint1;
-        public final String hint2;
-
-        public BlockSpec(String opcode, String category, String colorHex, String title, String hint1, String hint2) {
-            this.opcode = opcode;
-            this.category = category;
-            this.colorHex = colorHex;
-            this.title = title;
-            this.hint1 = hint1;
-            this.hint2 = hint2;
-        }
+    public static class CategorySpec {
+        public String name;
+        public String color;
     }
 
-    private static final List<BlockSpec> ALL = Arrays.asList(
-            // UI / Component
-            new BlockSpec("SHOW_TOAST", "UI", "#00E5FF", "Show Toast", "Message text", ""),
-            new BlockSpec("SHOW_DIALOG", "UI", "#00E5FF", "Show Alert Dialog", "Title", "Message"),
-            new BlockSpec("COPY_CLIPBOARD", "UI", "#00E5FF", "Copy to Clipboard", "Text to copy", ""),
+    public static class BlockSpec {
+        public String opcode;
+        public String category;
+        public String color;
+        public String title;
+        public String hint1;
+        public String hint2;
+        public String javaTemplate;
+    }
 
-            // Intent / Navigation
-            new BlockSpec("OPEN_SCREEN", "INTENT", "#9C7BFF", "Open Screen", "Target Activity name (e.g. HomeActivity)", ""),
-            new BlockSpec("GO_BACK", "INTENT", "#9C7BFF", "Close Screen / Go Back", "", ""),
-            new BlockSpec("OPEN_URL", "INTENT", "#9C7BFF", "Open URL in Browser", "https://example.com", ""),
-            new BlockSpec("SHARE_TEXT", "INTENT", "#9C7BFF", "Share Text", "Message to share", ""),
-            new BlockSpec("DIAL_PHONE", "INTENT", "#9C7BFF", "Dial Phone Number", "+919876543210", ""),
-            new BlockSpec("SEND_EMAIL", "INTENT", "#9C7BFF", "Send Email", "support@example.com", ""),
+    public static class BlocksFile {
+        public String schemaVersion;
+        public int totalBlocks;
+        public List<CategorySpec> categories = new ArrayList<>();
+        public List<BlockSpec> blocks = new ArrayList<>();
+    }
 
-            // View
-            new BlockSpec("SET_TEXT", "VIEW", "#448AFF", "Set Widget Text", "Widget label", "New text"),
-            new BlockSpec("SET_VISIBILITY", "VIEW", "#448AFF", "Set Visibility", "Widget label", "VISIBLE / GONE"),
-
-            // Control
-            new BlockSpec("DELAY_MS", "CONTROL", "#FFB300", "Delay Timer", "Milliseconds (e.g. 1500)", "Toast message"),
-            new BlockSpec("IF_NOT_EMPTY", "CONTROL", "#FFB300", "If Field Not Empty", "Input label", "Toast if valid"),
-
-            // Data / Backend
-            new BlockSpec("SAVE_PREF", "DATA", "#00FF87", "Save Local Preference", "Key name", "Value"),
-            new BlockSpec("READ_PREF", "DATA", "#00FF87", "Read Preference → Toast", "Key name", "Default value"),
-            new BlockSpec("FIREBASE_PUSH", "DATA", "#00FF87", "Firebase Push Data", "RTDB path (e.g. items)", "Payload text"),
-            new BlockSpec("SUPABASE_GET", "DATA", "#00FF87", "Supabase Table GET", "Table name (e.g. items)", ""),
-            new BlockSpec("HTTP_GET", "DATA", "#00FF87", "HTTP GET Request", "https://api.example.com/data", "")
-    );
+    private static BlocksFile cached;
 
     private LogicBlockCatalog() {}
 
-    public static List<BlockSpec> all() { return ALL; }
+    public static synchronized BlocksFile load(Context ctx) {
+        if (cached != null) return cached;
+        if (ctx != null) {
+            try (InputStream in = ctx.getAssets().open("blocks.json");
+                 InputStreamReader r = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+                cached = new Gson().fromJson(r, BlocksFile.class);
+            } catch (Exception ignored) {}
+        }
+        if (cached == null || cached.blocks == null || cached.blocks.isEmpty()) {
+            cached = new BlocksFile();
+            BlockSpec fallback = new BlockSpec();
+            fallback.opcode = "SHOW_TOAST";
+            fallback.category = "Component";
+            fallback.color = "#2CA5E2";
+            fallback.title = "Show Toast";
+            fallback.hint1 = "Message";
+            fallback.hint2 = "";
+            fallback.javaTemplate = "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();";
+            cached.blocks.add(fallback);
+        }
+        return cached;
+    }
 
-    public static BlockSpec find(String opcode) {
-        for (BlockSpec b : ALL) {
+    public static List<BlockSpec> all() {
+        return cached != null ? cached.blocks : new ArrayList<>();
+    }
+
+    public static List<BlockSpec> search(Context ctx, String query, String category) {
+        String q = query == null ? "" : query.trim().toLowerCase();
+        String cat = category == null ? "All" : category;
+        List<BlockSpec> out = new ArrayList<>();
+        for (BlockSpec b : load(ctx).blocks) {
+            if (!"All".equalsIgnoreCase(cat) && !cat.equalsIgnoreCase(b.category)) continue;
+            if (!q.isEmpty() && !b.title.toLowerCase().contains(q) && !b.opcode.toLowerCase().contains(q) && !b.category.toLowerCase().contains(q)) continue;
+            out.add(b);
+        }
+        return out;
+    }
+
+    public static BlockSpec find(Context ctx, String opcode) {
+        for (BlockSpec b : load(ctx).blocks) {
             if (b.opcode.equals(opcode)) return b;
         }
-        return ALL.get(0);
+        return load(ctx).blocks.get(0);
+    }
+
+    public static BlockSpec find(String opcode) {
+        for (BlockSpec b : all()) {
+            if (b.opcode.equals(opcode)) return b;
+        }
+        return all().isEmpty() ? null : all().get(0);
     }
 
     public static String toJavaSnippet(ZxLogicBlock b) {
         if (b == null || !b.enabled) return "";
         String p1 = esc(b.param1);
         String p2 = esc(b.param2);
+        BlockSpec spec = find(b.opcode);
+        if (spec != null && spec.javaTemplate != null && !spec.javaTemplate.isEmpty()) {
+            return spec.javaTemplate.replace("{p1}", p1).replace("{p2}", p2);
+        }
         switch (b.opcode) {
             case "SHOW_TOAST":
                 return "Toast.makeText(this, \"" + p1 + "\", Toast.LENGTH_SHORT).show();";
-            case "SHOW_DIALOG":
-                return "new android.app.AlertDialog.Builder(this).setTitle(\"" + p1 + "\").setMessage(\"" + p2 + "\").setPositiveButton(\"OK\", null).show();";
-            case "COPY_CLIPBOARD":
-                return "((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText(\"ZX\", \"" + p1 + "\"));";
             case "OPEN_SCREEN": {
                 String cls = b.param1.replaceAll("[^a-zA-Z0-9_]", "");
-                if (cls.isEmpty()) return "// Set target screen name";
-                return "startActivity(new Intent(this, " + cls + ".class));";
+                return cls.isEmpty() ? "// Set target screen" : "startActivity(new Intent(this, " + cls + ".class));";
             }
             case "GO_BACK":
                 return "finish();";
-            case "OPEN_URL":
-                return "startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"" + p1 + "\")));";
-            case "SHARE_TEXT":
-                return "Intent si = new Intent(Intent.ACTION_SEND); si.setType(\"text/plain\"); si.putExtra(Intent.EXTRA_TEXT, \"" + p1 + "\"); startActivity(Intent.createChooser(si, \"Share\"));";
-            case "DIAL_PHONE":
-                return "startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(\"tel:" + p1 + "\")));";
-            case "SEND_EMAIL":
-                return "startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse(\"mailto:" + p1 + "\")));";
-            case "DELAY_MS": {
-                int ms = 500;
-                try { ms = Math.max(100, Integer.parseInt(b.param1.trim())); } catch (Exception ignored) {}
-                return "new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Toast.makeText(this, \"" + p2 + "\", Toast.LENGTH_SHORT).show(), " + ms + ");";
-            }
-            case "SAVE_PREF":
-                return "getSharedPreferences(\"zx_prefs\", MODE_PRIVATE).edit().putString(\"" + p1 + "\", \"" + p2 + "\").apply();";
-            case "READ_PREF":
-                return "Toast.makeText(this, getSharedPreferences(\"zx_prefs\", MODE_PRIVATE).getString(\"" + p1 + "\", \"" + p2 + "\"), Toast.LENGTH_SHORT).show();";
-            case "HTTP_GET":
-                return "new Thread(() -> { /* HTTP GET " + p1 + " */ }).start();";
             default:
                 return "// " + b.summary();
         }

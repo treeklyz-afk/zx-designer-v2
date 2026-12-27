@@ -299,6 +299,33 @@ public class CanvasDesignerActivity extends BaseZxActivity {
 
     private void renderCategoryBar() {
         categoryRow.removeAllViews();
+        TextView aarBtn = new TextView(this);
+        aarBtn.setText("+ 1056 AAR");
+        aarBtn.setTextSize(Responsive.safeSp(this, 10.5f));
+        aarBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        aarBtn.setTextColor(UiKit.NEON_DARK);
+        aarBtn.setBackground(ColorUtil.roundRect(UiKit.CYAN, ColorUtil.dp(this, 8), 0, 0));
+        aarBtn.setPadding(ColorUtil.dp(this, 10), ColorUtil.dp(this, 5), ColorUtil.dp(this, 10), ColorUtil.dp(this, 5));
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.rightMargin = ColorUtil.dp(this, 6);
+        aarBtn.setOnClickListener(v -> com.zxdesigner.widget.WidgetPackPickerDialog.show(this, pw -> {
+            pushUndo();
+            ZxWidgetSpec w = WidgetRegistry.instantiate(pw.type, 20, 120 + (activity.widgets.size() * 14) % 300);
+            w.label = pw.name;
+            w.width = pw.w;
+            w.height = pw.h;
+            w.setProp("title", pw.name);
+            w.setProp("text", pw.name);
+            w.zIndex = activity.widgets.size();
+            activity.widgets.add(w);
+            selectedIds.clear();
+            selectedIds.add(w.id);
+            save();
+            renderCanvas();
+            Toast.makeText(this, "Added " + pw.name, Toast.LENGTH_SHORT).show();
+        }));
+        categoryRow.addView(aarBtn, alp);
+
         for (String cat : WidgetRegistry.getCategories()) {
             boolean sel = cat.equals(currentCategory);
             TextView tv = new TextView(this);
