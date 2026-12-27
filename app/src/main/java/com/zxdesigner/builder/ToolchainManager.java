@@ -15,8 +15,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Manages the bundled APK build toolchain stored inside assets/toolchain/.
- * Inspects manifest metadata, versions, SHA-256 entries, and ABI compatibility.
+ * Manages the bundled APK build toolchain stored in:
+ * - jniLibs/arm64-v8a/libaapt2.so & libzipalign.so (executable on Android 10+ arm64 phones!)
+ * - assets/toolchain/ (JVM jars + arm64-v8a & x86_64 binaries + CI workflow + manifest)
  */
 public class ToolchainManager {
     public static class ToolEntry {
@@ -62,13 +63,51 @@ public class ToolchainManager {
         return dir;
     }
 
-    public boolean isNativeBinaryCompatible() {
+    public File getNativeAapt2() {
+        File libFile = new File(context.getApplicationInfo().nativeLibraryDir, "libaapt2.so");
+        if (libFile.exists() && libFile.canExecute()) return libFile;
+        File x86 = new File(getExtractedToolchainDir(), "bin/x86_64/aapt2");
+        if (x86.exists() && x86.canExecute()) return x86;
+        return null;
+    }
+
+    public File getNativeZipalign() {
+        File libFile = new File(context.getApplicationInfo().nativeLibraryDir, "libzipalign.so");
+        if (libFile.exists() && libFile.canExecute()) return libFile;
+        File x86 = new File(getExtractedToolchainDir(), "bin/x86_64/zipalign");
+        if (x86.exists() && x86.canExecute()) return x86;
+        return null;
+    }
+
+    public boolean supportsArm64() {
         String[] abis = Build.SUPPORTED_ABIS;
         if (abis == null) return false;
         for (String abi : abis) {
-            if ("x86_64".equalsIgnoreCase(abi)) return true;
+            if ("arm64-v8a".equalsIgnoreCase(abi)) return true;
         }
         return false;
+    }
+
+    public boolean isNativeBinaryCompatible() {
+        if (getNativeAapt2() != null && getNativeZipalign() != null) return true;
+        String[] abis = Build.SUPPORTED_ABIS;
+        if (abis == null) return false;
+        for (String abi : abis) {
+            if ("arm64-v8a".equalsIgnoreCase(abi) || "x86_64".equalsIgnoreCase(abi)) return true;
+        }
+        return false;
+    }
+
+    public String nativeAbiStatusSummary() {
+        File aapt = getNativeAapt2();
+        File zip = getNativeZipalign();
+        if (aapt != null && zip != null) {
+            return "Ready (" + (supportsArm64() ? "arm64-v8a" : "x86_64") + "): " + aapt.getName() + " & " + zip.getName();
+        }
+        if (supportsArm64()) {
+            return "arm64-v8a bundled in assets/toolchain/bin/arm64-v8a/ & jniLibs/arm64-v8a/";
+        }
+        return "Device: " + getDeviceAbis() + " — use GitHub Actions cloud build for final link";
     }
 
     public String getDeviceAbis() {

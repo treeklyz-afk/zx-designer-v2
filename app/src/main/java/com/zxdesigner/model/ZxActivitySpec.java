@@ -27,6 +27,7 @@ public class ZxActivitySpec implements Serializable {
     public ZxThemeSpec themeOverride = new ZxThemeSpec();
     public String defaultNavTargetId = "";
     public List<ZxWidgetSpec> widgets = new ArrayList<>();
+    public List<ZxEventLogic> eventLogic = new ArrayList<>();
 
     public ZxActivitySpec() {}
 
@@ -35,6 +36,25 @@ public class ZxActivitySpec implements Serializable {
         this.displayTitle = displayTitle;
         this.type = type;
         this.isStartActivity = isStart;
+    }
+
+    public ZxEventLogic getOrCreateEvent(String eventName, String displayName) {
+        if (eventLogic == null) eventLogic = new ArrayList<>();
+        for (ZxEventLogic e : eventLogic) {
+            if (eventName.equals(e.eventName)) return e;
+        }
+        ZxEventLogic created = new ZxEventLogic(eventName, displayName);
+        eventLogic.add(created);
+        return created;
+    }
+
+    public int totalLogicBlockCount() {
+        if (eventLogic == null) return 0;
+        int c = 0;
+        for (ZxEventLogic e : eventLogic) {
+            if (e.blocks != null) c += e.blocks.size();
+        }
+        return c;
     }
 
     public ZxWidgetSpec findWidgetById(String widgetId) {

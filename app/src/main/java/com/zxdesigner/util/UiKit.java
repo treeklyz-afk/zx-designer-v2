@@ -84,9 +84,9 @@ public final class UiKit {
         TextView tvTitle = new TextView(act);
         tvTitle.setText(title);
         tvTitle.setTextColor(TEXT_PRIMARY);
-        tvTitle.setTextSize(17f);
+        tvTitle.setTextSize(Responsive.safeSp(act, 16f));
         tvTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        tvTitle.setMaxLines(2);
+        tvTitle.setMaxLines(1);
         tvTitle.setEllipsize(TextUtils.TruncateAt.END);
         titles.addView(tvTitle);
 
@@ -94,8 +94,8 @@ public final class UiKit {
             TextView tvSub = new TextView(act);
             tvSub.setText(subtitle);
             tvSub.setTextColor(TEXT_SECONDARY);
-            tvSub.setTextSize(12f);
-            tvSub.setMaxLines(2);
+            tvSub.setTextSize(Responsive.safeSp(act, 11.5f));
+            tvSub.setMaxLines(1);
             tvSub.setEllipsize(TextUtils.TruncateAt.END);
             titles.addView(tvSub);
         }
@@ -105,13 +105,13 @@ public final class UiKit {
             TextView btn = new TextView(act);
             btn.setText(actionText);
             btn.setTextColor(NEON_DARK);
-            btn.setTextSize(12.5f);
+            btn.setTextSize(Responsive.safeSp(act, 12f));
             btn.setTypeface(Typeface.DEFAULT_BOLD);
             btn.setGravity(Gravity.CENTER);
-            btn.setMinHeight(ColorUtil.dp(act, 38));
-            btn.setMaxLines(2);
+            btn.setMinHeight(ColorUtil.dp(act, 36));
+            btn.setMaxLines(1);
             btn.setBackground(ColorUtil.roundRect(NEON, ColorUtil.dp(act, 10), 0, 0));
-            btn.setPadding(ColorUtil.dp(act, 12), ColorUtil.dp(act, 8), ColorUtil.dp(act, 12), ColorUtil.dp(act, 8));
+            btn.setPadding(ColorUtil.dp(act, 12), ColorUtil.dp(act, 7), ColorUtil.dp(act, 12), ColorUtil.dp(act, 7));
             btn.setOnClickListener(actionClick);
             bar.addView(btn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         }
@@ -128,7 +128,7 @@ public final class UiKit {
     public static LinearLayout makeCard(Context ctx, boolean highlight) {
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
-        int pad = Responsive.isCompactPhone(ctx) ? ColorUtil.dp(ctx, 13) : ColorUtil.dp(ctx, 16);
+        int pad = Responsive.isCompactPhone(ctx) ? ColorUtil.dp(ctx, 12) : ColorUtil.dp(ctx, 14);
         card.setPadding(pad, pad, pad, pad);
         if (highlight) {
             card.setBackground(ColorUtil.gradientRect(Color.parseColor("#0E291C"), Color.parseColor("#0B1115"),
@@ -137,7 +137,7 @@ public final class UiKit {
             card.setBackground(ColorUtil.roundRect(CARD, ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 1), STROKE));
         }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = ColorUtil.dp(ctx, 12);
+        lp.bottomMargin = ColorUtil.dp(ctx, 10);
         card.setLayoutParams(lp);
         return card;
     }
@@ -146,12 +146,12 @@ public final class UiKit {
         TextView tv = new TextView(ctx);
         tv.setText(text.toUpperCase());
         tv.setTextColor(TEXT_MUTED);
-        tv.setTextSize(11.5f);
+        tv.setTextSize(Responsive.safeSp(ctx, 10.5f));
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         tv.setLetterSpacing(0.06f);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = ColorUtil.dp(ctx, 12);
-        lp.bottomMargin = ColorUtil.dp(ctx, 8);
+        lp.topMargin = ColorUtil.dp(ctx, 10);
+        lp.bottomMargin = ColorUtil.dp(ctx, 6);
         tv.setLayoutParams(lp);
         return tv;
     }
@@ -160,16 +160,16 @@ public final class UiKit {
         TextView b = new TextView(ctx);
         b.setText(text);
         b.setGravity(Gravity.CENTER);
-        b.setTextSize(14.5f);
+        b.setTextSize(Responsive.safeSp(ctx, 13.5f));
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(NEON_DARK);
         b.setBackground(ColorUtil.roundRect(NEON, ColorUtil.dp(ctx, 12), 0, 0));
-        b.setMinHeight(ColorUtil.dp(ctx, 48));
-        b.setPadding(ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 12), ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 12));
+        b.setMinHeight(ColorUtil.dp(ctx, 44));
+        b.setPadding(ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 10));
         b.setClickable(true);
         b.setFocusable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = ColorUtil.dp(ctx, 10);
+        lp.bottomMargin = ColorUtil.dp(ctx, 8);
         b.setLayoutParams(lp);
         b.setOnClickListener(click);
         return b;
@@ -179,16 +179,16 @@ public final class UiKit {
         TextView b = new TextView(ctx);
         b.setText(text);
         b.setGravity(Gravity.CENTER);
-        b.setTextSize(14f);
+        b.setTextSize(Responsive.safeSp(ctx, 13f));
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(TEXT_PRIMARY);
         b.setBackground(ColorUtil.roundRect(CARD_ALT, ColorUtil.dp(ctx, 12), ColorUtil.dp(ctx, 1), Color.parseColor("#384558")));
-        b.setMinHeight(ColorUtil.dp(ctx, 48));
-        b.setPadding(ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 11), ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 11));
+        b.setMinHeight(ColorUtil.dp(ctx, 44));
+        b.setPadding(ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 10));
         b.setClickable(true);
         b.setFocusable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = ColorUtil.dp(ctx, 10);
+        lp.bottomMargin = ColorUtil.dp(ctx, 8);
         b.setLayoutParams(lp);
         b.setOnClickListener(click);
         return b;
@@ -218,14 +218,14 @@ public final class UiKit {
     public static TextView badge(Context ctx, String text, int color) {
         TextView tv = new TextView(ctx);
         tv.setText(text);
-        tv.setTextSize(11f);
+        tv.setTextSize(Responsive.safeSp(ctx, 10.5f));
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         tv.setTextColor(color);
         tv.setGravity(Gravity.CENTER);
-        tv.setMinHeight(ColorUtil.dp(ctx, 28));
+        tv.setMinHeight(ColorUtil.dp(ctx, 26));
         tv.setBackground(ColorUtil.roundRect(Color.argb(42, Color.red(color), Color.green(color), Color.blue(color)),
                 ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 1), Color.argb(128, Color.red(color), Color.green(color), Color.blue(color))));
-        tv.setPadding(ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 5), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 5));
+        tv.setPadding(ColorUtil.dp(ctx, 9), ColorUtil.dp(ctx, 4), ColorUtil.dp(ctx, 9), ColorUtil.dp(ctx, 4));
         return tv;
     }
 
@@ -235,14 +235,14 @@ public final class UiKit {
         if (initialValue != null) et.setText(initialValue);
         et.setHintTextColor(TEXT_MUTED);
         et.setTextColor(TEXT_PRIMARY);
-        et.setTextSize(14.5f);
-        et.setMinHeight(ColorUtil.dp(ctx, 48));
+        et.setTextSize(Responsive.safeSp(ctx, 13.5f));
+        et.setMinHeight(ColorUtil.dp(ctx, 46));
         et.setInputType(inputType == 0 ? InputType.TYPE_CLASS_TEXT : inputType);
         et.setBackground(ColorUtil.roundRect(Color.parseColor("#0B0E13"), ColorUtil.dp(ctx, 12), ColorUtil.dp(ctx, 1), STROKE));
-        int p = ColorUtil.dp(ctx, 14);
-        et.setPadding(p, ColorUtil.dp(ctx, 12), p, ColorUtil.dp(ctx, 12));
+        int p = ColorUtil.dp(ctx, 12);
+        et.setPadding(p, ColorUtil.dp(ctx, 10), p, ColorUtil.dp(ctx, 10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.bottomMargin = ColorUtil.dp(ctx, 10);
+        lp.bottomMargin = ColorUtil.dp(ctx, 8);
         et.setLayoutParams(lp);
         return et;
     }
@@ -250,7 +250,7 @@ public final class UiKit {
     public static TextView label(Context ctx, String text, float sizeSp, int color, boolean bold) {
         TextView tv = new TextView(ctx);
         tv.setText(text);
-        tv.setTextSize(sizeSp);
+        tv.setTextSize(Responsive.safeSp(ctx, sizeSp));
         tv.setTextColor(color);
         if (bold) tv.setTypeface(Typeface.DEFAULT_BOLD);
         return tv;

@@ -152,10 +152,14 @@ public class ApkBuilder {
                 return;
             }
 
-            // If running on x86_64 Android / emulator with compatible binary, attempt real execution!
+            // Invoke bundled native aapt2/zipalign (from nativeLibraryDir on Android 10+ arm64-v8a)
             File script = new File(srcRoot, "zx_build.sh");
             File tcDir = toolchain.getExtractedToolchainDir();
             ProcessBuilder pb = new ProcessBuilder("sh", script.getAbsolutePath(), srcRoot.getAbsolutePath(), tcDir.getAbsolutePath());
+            File aaptBin = toolchain.getNativeAapt2();
+            File zipalignBin = toolchain.getNativeZipalign();
+            if (aaptBin != null) pb.environment().put("AAPT2_BIN", aaptBin.getAbsolutePath());
+            if (zipalignBin != null) pb.environment().put("ZIPALIGN_BIN", zipalignBin.getAbsolutePath());
             pb.redirectErrorStream(true);
             Process proc = pb.start();
             try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {

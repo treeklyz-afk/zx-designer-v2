@@ -37,6 +37,18 @@ public final class Responsive {
         return fs > 0f ? fs : 1f;
     }
 
+    /** Clamps extreme system font scaling so Material 3 UI chrome never overflows or looks gigantic. */
+    public static float safeSp(Context ctx, float targetSp) {
+        float fs = fontScale(ctx);
+        if (fs > 1.12f) {
+            return targetSp * (1.12f / fs);
+        }
+        if (fs < 0.85f) {
+            return targetSp * (0.85f / fs);
+        }
+        return targetSp;
+    }
+
     public static boolean isCompactPhone(Context ctx) {
         return screenWidthDp(ctx) < 350;
     }

@@ -7,6 +7,7 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -22,13 +23,16 @@ import com.zxdesigner.model.ZxProject;
 import com.zxdesigner.util.ColorUtil;
 import com.zxdesigner.util.Responsive;
 import com.zxdesigner.util.UiKit;
+import com.zxtemplates.ZxTemplateCatalog;
 
 import java.util.List;
 
 /**
- * Screen 4 — Clean Responsive Home Dashboard showing ONLY:
- * Create New Design, My Projects, Templates, Recent Projects, Settings.
- * Checks Firebase RTDB silently for in-app updates.
+ * Screen 4 — Smart Material 3 Home Dashboard:
+ * - Compact Header
+ * - Single clean Create New Project hero card
+ * - Compact Recent Projects list (with Sketchware #600+ numeric IDs)
+ * - Clean Material 3 Bottom Navigation Bar (Home | Templates | Projects | Settings)
  */
 public class HomeActivity extends BaseZxActivity {
     private LinearLayout recentContainer;
@@ -39,77 +43,151 @@ public class HomeActivity extends BaseZxActivity {
         super.onCreate(savedInstanceState);
 
         LinearLayout root = UiKit.makeRootVertical(this);
+        int ph = Responsive.padH(this);
 
-        // Minimal clean top header
+        // Compact Material 3 Header
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        int ph = Responsive.padH(this);
-        header.setPadding(ph, ColorUtil.dp(this, 16), ph, ColorUtil.dp(this, 12));
+        header.setPadding(ph, ColorUtil.dp(this, 12), ph, ColorUtil.dp(this, 10));
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_zx_launcher);
-        header.addView(logo, new LinearLayout.LayoutParams(ColorUtil.dp(this, 38), ColorUtil.dp(this, 38)));
+        header.addView(logo, new LinearLayout.LayoutParams(ColorUtil.dp(this, 34), ColorUtil.dp(this, 34)));
 
         LinearLayout brandCol = new LinearLayout(this);
         brandCol.setOrientation(LinearLayout.VERTICAL);
-        brandCol.setPadding(ColorUtil.dp(this, 12), 0, ColorUtil.dp(this, 8), 0);
-        brandCol.addView(UiKit.label(this, "ZX Designer", 19f, Color.WHITE, true));
-        brandCol.addView(UiKit.label(this, "Hi, " + ZxApplication.get().auth().getDisplayName(), 12.5f, UiKit.TEXT_SECONDARY, false));
+        brandCol.setPadding(ColorUtil.dp(this, 10), 0, ColorUtil.dp(this, 8), 0);
+        TextView bt = UiKit.label(this, "ZX Designer", Responsive.safeSp(this, 17f), Color.WHITE, true);
+        brandCol.addView(bt);
+        TextView sub = UiKit.label(this, "Hi, " + ZxApplication.get().auth().getDisplayName(), Responsive.safeSp(this, 11.5f), UiKit.TEXT_SECONDARY, false);
+        brandCol.addView(sub);
         header.addView(brandCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        header.addView(UiKit.badge(this, "v" + BuildConfig.VERSION_NAME, UiKit.NEON));
+        TextView verBadge = UiKit.badge(this, "v" + BuildConfig.VERSION_NAME, UiKit.NEON);
+        verBadge.setTextSize(Responsive.safeSp(this, 10.5f));
+        header.addView(verBadge, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(header);
 
+        // Main Scrollable Body (Create Project + Recent Projects ONLY!)
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(ph, ColorUtil.dp(this, 6), ph, ColorUtil.dp(this, 24));
+        body.setPadding(ph, ColorUtil.dp(this, 4), ph, ColorUtil.dp(this, 16));
 
-        // 1. Create New Design (primary hero card)
-        LinearLayout createCard = UiKit.makeCard(this, true);
+        // Hero Create New Project Card
+        LinearLayout createCard = new LinearLayout(this);
+        createCard.setOrientation(LinearLayout.VERTICAL);
+        int cp = ColorUtil.dp(this, 16);
+        createCard.setPadding(cp, cp, cp, cp);
+        createCard.setBackground(ColorUtil.gradientRect(
+                Color.parseColor("#0D2B1E"), Color.parseColor("#0B1117"),
+                ColorUtil.dp(this, 18), ColorUtil.dp(this, 1), Color.parseColor("#5500FF87")));
         createCard.setOnClickListener(v -> startActivity(new Intent(this, CreateAppDetailsActivity.class)));
-        createCard.addView(UiKit.badge(this, "+ NEW PROJECT", UiKit.NEON));
-        TextView cTitle = UiKit.label(this, "Create New Design", 22f, Color.WHITE, true);
-        cTitle.setPadding(0, ColorUtil.dp(this, 10), 0, ColorUtil.dp(this, 4));
+
+        LinearLayout heroTop = new LinearLayout(this);
+        heroTop.setOrientation(LinearLayout.HORIZONTAL);
+        heroTop.setGravity(Gravity.CENTER_VERTICAL);
+        TextView pill = UiKit.badge(this, "+ NEW PROJECT", UiKit.NEON);
+        pill.setTextSize(Responsive.safeSp(this, 10f));
+        heroTop.addView(pill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        View sp = new View(this);
+        heroTop.addView(sp, new LinearLayout.LayoutParams(0, 1, 1f));
+        TextView tplCount = UiKit.label(this, ZxTemplateCatalog.all().size() + " templates", Responsive.safeSp(this, 10.5f), UiKit.CYAN, false);
+        heroTop.addView(tplCount);
+        createCard.addView(heroTop);
+
+        TextView cTitle = UiKit.label(this, "Create New Project", Responsive.safeSp(this, 19f), Color.WHITE, true);
+        cTitle.setPadding(0, ColorUtil.dp(this, 10), 0, ColorUtil.dp(this, 3));
         createCard.addView(cTitle);
-        createCard.addView(UiKit.label(this, "Native Java or Jetpack Compose • Wizard → Canvas → APK", 13f, UiKit.TEXT_SECONDARY, false));
-        body.addView(createCard);
+        createCard.addView(UiKit.label(this, "Visual Canvas • Logic Blocks • Native Java & Compose", Responsive.safeSp(this, 12f), UiKit.TEXT_SECONDARY, false));
 
-        // Row: 2. My Projects & 3. Templates (stacks vertically on narrow phones / huge font!)
-        LinearLayout myProjCard = makeModuleTile("My Projects", "Open & manage apps", "▢", UiKit.CYAN,
-                () -> startActivity(new Intent(this, MyProjectsActivity.class)));
-        LinearLayout tplCard = makeModuleTile("Templates", "Starter app layouts", "✦", UiKit.PURPLE,
-                () -> startActivity(new Intent(this, TemplatesActivity.class)));
-        LinearLayout pair = UiKit.makeResponsivePair(this, myProjCard, tplCard, 1f, 1f);
-        LinearLayout.LayoutParams pairLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        pairLp.bottomMargin = ColorUtil.dp(this, 12);
-        body.addView(pair, pairLp);
+        LinearLayout ctaRow = new LinearLayout(this);
+        ctaRow.setOrientation(LinearLayout.HORIZONTAL);
+        ctaRow.setPadding(0, ColorUtil.dp(this, 12), 0, 0);
+        TextView startBtn = UiKit.label(this, "+ Create App", Responsive.safeSp(this, 12.5f), UiKit.NEON_DARK, true);
+        startBtn.setGravity(Gravity.CENTER);
+        startBtn.setBackground(ColorUtil.roundRect(UiKit.NEON, ColorUtil.dp(this, 10), 0, 0));
+        startBtn.setPadding(ColorUtil.dp(this, 16), ColorUtil.dp(this, 9), ColorUtil.dp(this, 16), ColorUtil.dp(this, 9));
+        ctaRow.addView(startBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        createCard.addView(ctaRow);
 
-        // 4. Recent Projects
-        body.addView(UiKit.sectionLabel(this, "Recent Projects"));
+        LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ccLp.bottomMargin = ColorUtil.dp(this, 14);
+        body.addView(createCard, ccLp);
+
+        // Recent Projects Header Row
+        LinearLayout recHead = new LinearLayout(this);
+        recHead.setOrientation(LinearLayout.HORIZONTAL);
+        recHead.setGravity(Gravity.CENTER_VERTICAL);
+        recHead.setPadding(0, ColorUtil.dp(this, 2), 0, ColorUtil.dp(this, 8));
+        TextView rl = UiKit.label(this, "RECENT PROJECTS", Responsive.safeSp(this, 11f), UiKit.TEXT_MUTED, true);
+        rl.setLetterSpacing(0.06f);
+        recHead.addView(rl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView seeAll = UiKit.label(this, "See all ›", Responsive.safeSp(this, 11.5f), UiKit.NEON, true);
+        seeAll.setOnClickListener(v -> startActivity(new Intent(this, MyProjectsActivity.class)));
+        recHead.addView(seeAll);
+        body.addView(recHead);
+
         recentContainer = new LinearLayout(this);
         recentContainer.setOrientation(LinearLayout.VERTICAL);
         body.addView(recentContainer);
 
-        // 5. Settings
-        LinearLayout settingsCard = UiKit.makeCard(this, false);
-        settingsCard.setOrientation(LinearLayout.HORIZONTAL);
-        settingsCard.setGravity(Gravity.CENTER_VERTICAL);
-        settingsCard.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
-        TextView gear = UiKit.label(this, "⚙", 20f, UiKit.TEXT_PRIMARY, true);
-        gear.setPadding(0, 0, ColorUtil.dp(this, 12), 0);
-        settingsCard.addView(gear);
-        LinearLayout scCol = new LinearLayout(this);
-        scCol.setOrientation(LinearLayout.VERTICAL);
-        scCol.addView(UiKit.label(this, "Settings", 15.5f, Color.WHITE, true));
-        scCol.addView(UiKit.label(this, "Firebase, updates, bug report & toolchain", 12.5f, UiKit.TEXT_SECONDARY, false));
-        settingsCard.addView(scCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        settingsCard.addView(UiKit.label(this, "›", 22f, UiKit.TEXT_MUTED, false));
-        body.addView(settingsCard);
+        // Compact storage hint
+        TextView storageHint = UiKit.label(this,
+                "Projects saved in ZX Designer/600+ (project.json, logic.json, assets/, src/)",
+                Responsive.safeSp(this, 10.5f), UiKit.TEXT_MUTED, false);
+        storageHint.setPadding(0, ColorUtil.dp(this, 6), 0, 0);
+        body.addView(storageHint);
 
         ScrollView scroll = Responsive.wrapScrollable(this, body);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // Material 3 Bottom Navigation Bar (Home | Templates | Projects | Settings)
+        root.addView(UiKit.divider(this));
+        root.addView(buildBottomNav());
         setContentView(root);
+    }
+
+    private LinearLayout buildBottomNav() {
+        LinearLayout nav = new LinearLayout(this);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setGravity(Gravity.CENTER);
+        nav.setBackgroundColor(Color.parseColor("#080B10"));
+        nav.setPadding(ColorUtil.dp(this, 8), ColorUtil.dp(this, 6), ColorUtil.dp(this, 8), ColorUtil.dp(this, 8));
+
+        nav.addView(navItem("⌂", "Home", true, () -> {}));
+        nav.addView(navItem("✦", "Templates", false, () -> startActivity(new Intent(this, TemplatesActivity.class))));
+        nav.addView(navItem("▢", "Projects", false, () -> startActivity(new Intent(this, MyProjectsActivity.class))));
+        nav.addView(navItem("⚙", "Settings", false, () -> startActivity(new Intent(this, SettingsActivity.class))));
+        return nav;
+    }
+
+    private LinearLayout navItem(String icon, String label, boolean active, Runnable onClick) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setMinimumHeight(ColorUtil.dp(this, 50));
+        item.setOnClickListener(v -> onClick.run());
+
+        TextView pill = new TextView(this);
+        pill.setText(icon);
+        pill.setGravity(Gravity.CENTER);
+        pill.setTextSize(Responsive.safeSp(this, 16f));
+        pill.setTextColor(active ? UiKit.NEON_DARK : UiKit.TEXT_SECONDARY);
+        pill.setBackground(active ? ColorUtil.roundRect(UiKit.NEON, ColorUtil.dp(this, 14), 0, 0) : null);
+        pill.setPadding(ColorUtil.dp(this, 16), ColorUtil.dp(this, 2), ColorUtil.dp(this, 16), ColorUtil.dp(this, 2));
+        item.addView(pill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView lbl = new TextView(this);
+        lbl.setText(label);
+        lbl.setTextSize(Responsive.safeSp(this, 10.5f));
+        lbl.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        lbl.setTextColor(active ? UiKit.NEON : UiKit.TEXT_SECONDARY);
+        lbl.setPadding(0, ColorUtil.dp(this, 2), 0, 0);
+        item.addView(lbl);
+
+        item.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return item;
     }
 
     @Override
@@ -143,12 +221,12 @@ public class HomeActivity extends BaseZxActivity {
 
     private void refreshRecent() {
         recentContainer.removeAllViews();
-        List<ZxProject> recent = ZxApplication.get().projects().listRecentProjects(4);
+        List<ZxProject> recent = ZxApplication.get().projects().listRecentProjects(5);
         if (recent.isEmpty()) {
             LinearLayout empty = UiKit.makeCard(this, false);
-            empty.addView(UiKit.label(this, "No projects yet", 15f, Color.WHITE, true));
-            TextView hint = UiKit.label(this, "Tap 'Create New Design' or pick a starter from Templates.", 12.5f, UiKit.TEXT_SECONDARY, false);
-            hint.setPadding(0, ColorUtil.dp(this, 4), 0, 0);
+            empty.addView(UiKit.label(this, "No projects yet", Responsive.safeSp(this, 14f), Color.WHITE, true));
+            TextView hint = UiKit.label(this, "Tap '+ Create App' or explore Templates below.", Responsive.safeSp(this, 12f), UiKit.TEXT_SECONDARY, false);
+            hint.setPadding(0, ColorUtil.dp(this, 3), 0, 0);
             empty.addView(hint);
             recentContainer.addView(empty);
             return;
@@ -157,44 +235,32 @@ public class HomeActivity extends BaseZxActivity {
             LinearLayout c = UiKit.makeCard(this, false);
             c.setOrientation(LinearLayout.HORIZONTAL);
             c.setGravity(Gravity.CENTER_VERTICAL);
+            int pad = ColorUtil.dp(this, 12);
+            c.setPadding(pad, pad, pad, pad);
             c.setOnClickListener(v -> {
                 Intent i = new Intent(this, ProjectHubActivity.class);
                 i.putExtra("project_id", p.id);
                 startActivity(i);
             });
+
             TextView icon = new TextView(this);
             icon.setText(p.appName.isEmpty() ? "Z" : p.appName.substring(0, 1).toUpperCase());
             icon.setGravity(Gravity.CENTER);
             icon.setTextColor(UiKit.NEON_DARK);
-            icon.setTextSize(17f);
+            icon.setTextSize(Responsive.safeSp(this, 15f));
             icon.setTypeface(Typeface.DEFAULT_BOLD);
             icon.setBackground(ColorUtil.roundRect(ColorUtil.parseSafe(p.globalTheme.primaryColor, UiKit.NEON), ColorUtil.dp(this, 11), 0, 0));
-            c.addView(icon, new LinearLayout.LayoutParams(ColorUtil.dp(this, 44), ColorUtil.dp(this, 44)));
+            c.addView(icon, new LinearLayout.LayoutParams(ColorUtil.dp(this, 40), ColorUtil.dp(this, 40)));
 
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
-            col.setPadding(ColorUtil.dp(this, 12), 0, 0, 0);
-            col.addView(UiKit.label(this, p.appName, 15f, Color.WHITE, true));
-            col.addView(UiKit.label(this, p.packageName + " • " + p.activities.size() + " screens", 12f, UiKit.TEXT_SECONDARY, false));
+            col.setPadding(ColorUtil.dp(this, 11), 0, ColorUtil.dp(this, 6), 0);
+            col.addView(UiKit.label(this, p.appName, Responsive.safeSp(this, 14f), Color.WHITE, true));
+            String fw = ZxProject.FRAMEWORK_JETPACK_COMPOSE.equals(p.projectFramework) ? "Compose" : "Java";
+            col.addView(UiKit.label(this, "#" + p.id + " • " + fw + " • " + p.activities.size() + " screens", Responsive.safeSp(this, 11f), UiKit.TEXT_SECONDARY, false));
             c.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            c.addView(UiKit.label(this, "›", 22f, UiKit.TEXT_MUTED, false));
+            c.addView(UiKit.label(this, "›", Responsive.safeSp(this, 18f), UiKit.TEXT_MUTED, false));
             recentContainer.addView(c);
         }
-    }
-
-    private LinearLayout makeModuleTile(String title, String sub, String glyph, int color, Runnable onClick) {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        int p = ColorUtil.dp(this, 16);
-        c.setPadding(p, p, p, p);
-        c.setMinimumHeight(ColorUtil.dp(this, 96));
-        c.setBackground(ColorUtil.roundRect(UiKit.CARD, ColorUtil.dp(this, 14), ColorUtil.dp(this, 1), UiKit.STROKE));
-        c.setOnClickListener(v -> onClick.run());
-        c.addView(UiKit.label(this, glyph, 22f, color, true));
-        TextView t = UiKit.label(this, title, 15.5f, Color.WHITE, true);
-        t.setPadding(0, ColorUtil.dp(this, 8), 0, ColorUtil.dp(this, 2));
-        c.addView(t);
-        c.addView(UiKit.label(this, sub, 12.5f, UiKit.TEXT_SECONDARY, false));
-        return c;
     }
 }

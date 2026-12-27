@@ -1,9 +1,9 @@
 {
-  "bundleVersion": "2.0.0",
+  "bundleVersion": "2.2.0",
   "compileSdk": 34,
   "minSdk": 24,
   "targetSdk": 34,
-  "notes": "JVM jars (android.jar, ecj.jar, d8.jar, apksigner.jar, core-lambda-stubs.jar) are architecture-independent. Native binaries (aapt2, zipalign, libc++.so) are Linux x86_64 glibc builds; on arm64-v8a Android phones use a compatible arm64 aapt2 binary or GitHub Actions cloud build.",
+  "notes": "Includes BOTH arm64-v8a static binaries (packaged in jniLibs/arm64-v8a/ for Android 10+ execution) AND x86_64 Linux binaries (for CI/desktop), plus architecture-independent JVM jars (android.jar, ecj.jar, d8.jar, apksigner.jar, core-lambda-stubs.jar).",
   "tools": [
     {
       "path": "toolchain/lib/android.jar",
@@ -51,8 +51,26 @@
       "sha256": "f0404cf634498aec268ad9a3967b5ae8f0005280de0504e264a2a65b8f19745e"
     },
     {
+      "path": "toolchain/bin/arm64-v8a/aapt2",
+      "name": "Android Asset Packaging Tool 2 (ARM64)",
+      "version": "35.0.2",
+      "abi": "arm64-v8a-static",
+      "role": "aapt2",
+      "sizeBytes": 6477984,
+      "sha256": "db737b3bbee99dd8a9e56108cc05d032597874d3f8ac557a69f3c5de5efaf57f"
+    },
+    {
+      "path": "toolchain/bin/arm64-v8a/zipalign",
+      "name": "Android Zipalign Utility (ARM64)",
+      "version": "35.0.2",
+      "abi": "arm64-v8a-static",
+      "role": "zipalign",
+      "sizeBytes": 833640,
+      "sha256": "3fd87420929ca4c590748106f5a9b7cb81324341c1e90d4fea3c09c941c72618"
+    },
+    {
       "path": "toolchain/bin/x86_64/aapt2",
-      "name": "Android Asset Packaging Tool 2",
+      "name": "Android Asset Packaging Tool 2 (x86_64)",
       "version": "34.0.0",
       "abi": "x86_64-linux-glibc",
       "role": "aapt2",
@@ -61,7 +79,7 @@
     },
     {
       "path": "toolchain/bin/x86_64/zipalign",
-      "name": "Android Zipalign Utility",
+      "name": "Android Zipalign Utility (x86_64)",
       "version": "34.0.0",
       "abi": "x86_64-linux-glibc",
       "role": "zipalign",
@@ -70,7 +88,7 @@
     },
     {
       "path": "toolchain/bin/lib64/libc++.so",
-      "name": "C++ Runtime for zipalign",
+      "name": "C++ Runtime for x86_64 zipalign",
       "version": "34.0.0",
       "abi": "x86_64-linux-glibc",
       "role": "runtime",

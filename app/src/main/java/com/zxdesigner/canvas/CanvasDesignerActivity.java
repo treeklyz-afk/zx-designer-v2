@@ -536,6 +536,14 @@ public class CanvasDesignerActivity extends BaseZxActivity {
         if (first == null) { selectionBar.setVisibility(View.GONE); return; }
 
         selectionBar.addView(selChip("Edit", () -> openProperties(first)));
+        selectionBar.addView(selChip("Logic", () -> {
+            save();
+            Intent li = new Intent(this, com.zxdesigner.logic.LogicBlockActivity.class);
+            li.putExtra("project_id", project.id);
+            li.putExtra("activity_id", activity.id);
+            li.putExtra("event_name", "onClick:" + first.id);
+            startActivity(li);
+        }));
         selectionBar.addView(selChip("Action", () -> ActionEditorDialog.show(this, project, first, () -> { save(); renderCanvas(); })));
         selectionBar.addView(selChip("Copy", () -> {
             pushUndo();

@@ -8,9 +8,20 @@ OUT_DIR="${PROJECT_DIR}/build_zx"
 rm -rf "${OUT_DIR}"
 mkdir -p "${OUT_DIR}/compiled_res" "${OUT_DIR}/gen" "${OUT_DIR}/classes" "${OUT_DIR}/dex"
 
-AAPT2="${TOOLCHAIN_DIR}/bin/x86_64/aapt2"
-ZIPALIGN="${TOOLCHAIN_DIR}/bin/x86_64/zipalign"
-export LD_LIBRARY_PATH="${TOOLCHAIN_DIR}/bin/lib64:${LD_LIBRARY_PATH:-}"
+if [ -n "${AAPT2_BIN:-}" ] && [ -n "${ZIPALIGN_BIN:-}" ]; then
+  AAPT2="${AAPT2_BIN}"
+  ZIPALIGN="${ZIPALIGN_BIN}"
+else
+  ARCH="$(uname -m)"
+  if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+    AAPT2="${TOOLCHAIN_DIR}/bin/arm64-v8a/aapt2"
+    ZIPALIGN="${TOOLCHAIN_DIR}/bin/arm64-v8a/zipalign"
+  else
+    AAPT2="${TOOLCHAIN_DIR}/bin/x86_64/aapt2"
+    ZIPALIGN="${TOOLCHAIN_DIR}/bin/x86_64/zipalign"
+    export LD_LIBRARY_PATH="${TOOLCHAIN_DIR}/bin/lib64:${LD_LIBRARY_PATH:-}"
+  fi
+fi
 ANDROID_JAR="${TOOLCHAIN_DIR}/lib/android.jar"
 ECJ_JAR="${TOOLCHAIN_DIR}/lib/ecj.jar"
 D8_JAR="${TOOLCHAIN_DIR}/lib/d8.jar"

@@ -86,7 +86,7 @@ public final class DiagnosticsEngine {
         // 7. Device ABI compatibility
         boolean abiOk = tc.isNativeBinaryCompatible();
         out.add(new CheckItem("On-Device Native ABI",
-                "Device: " + tc.getDeviceAbis() + (abiOk ? " (compatible with bundled x86_64 binaries)" : " — use GitHub Actions cloud build or arm64 aapt2 for final APK link"),
+                tc.nativeAbiStatusSummary(),
                 abiOk ? "PASS" : "WARN"));
 
         // 8. JVM Toolchain Jars

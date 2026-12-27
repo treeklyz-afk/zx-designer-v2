@@ -386,6 +386,18 @@ public final class ProjectCodeGenerator {
                 sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp);\n\n");
             }
         }
+        // Emit Sketchware-style visual logic blocks bound to onCreate
+        if (act.eventLogic != null) {
+            for (com.zxdesigner.model.ZxEventLogic ev : act.eventLogic) {
+                if ("onCreate".equals(ev.eventName) && ev.blocks != null) {
+                    sb.append("        // Logic Blocks: onCreate\n");
+                    for (com.zxdesigner.model.ZxLogicBlock b : ev.blocks) {
+                        String code = com.zxdesigner.logic.LogicBlockCatalog.toJavaSnippet(b);
+                        if (!code.isEmpty()) sb.append("        ").append(code).append("\n");
+                    }
+                }
+            }
+        }
         sb.append("    }\n}\n");
         return sb.toString();
     }
