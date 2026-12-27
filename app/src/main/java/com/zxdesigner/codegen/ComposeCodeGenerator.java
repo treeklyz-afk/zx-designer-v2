@@ -1,0 +1,270 @@
+package com.zxdesigner.codegen;
+
+import com.zxdesigner.model.ZxActionSpec;
+import com.zxdesigner.model.ZxActivitySpec;
+import com.zxdesigner.model.ZxProject;
+import com.zxdesigner.model.ZxThemeSpec;
+import com.zxdesigner.model.ZxWidgetSpec;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+/**
+ * Generates a complete Kotlin + Jetpack Compose + Material 3 Android project
+ * from any ZxProject schema, ready for Android Studio or GitHub Actions CI APK builds.
+ */
+public final class ComposeCodeGenerator {
+    private ComposeCodeGenerator() {}
+
+    public static int generate(ZxProject project, List<ZxActivitySpec> active, ZxActivitySpec start, File outRoot) throws Exception {
+        String pkg = ProjectCodeGenerator.sanitizePackage(project.packageName);
+        String pkgPath = pkg.replace('.', '/');
+
+        File appDir = new File(outRoot, "app");
+        File mainDir = new File(appDir, "src/main");
+        File ktDir = new File(mainDir, "java/" + pkgPath);
+        File themeDir = new File(ktDir, "ui/theme");
+        File screenDir = new File(ktDir, "ui/screens");
+        File resValues = new File(mainDir, "res/values");
+        File wfDir = new File(outRoot, ".github/workflows");
+
+        themeDir.mkdirs();
+        screenDir.mkdirs();
+        resValues.mkdirs();
+        wfDir.mkdirs();
+
+        // settings.gradle.kts
+        write(new File(outRoot, "settings.gradle.kts"),
+                "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\n" +
+                "dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\n" +
+                "rootProject.name = \"" + esc(project.appName) + "\"\ninclude(\":app\")\n");
+
+        // root build.gradle.kts
+        write(new File(outRoot, "build.gradle.kts"),
+                "plugins {\n" +
+                "    id(\"com.android.application\") version \"8.5.2\" apply false\n" +
+                "    id(\"org.jetbrains.kotlin.android\") version \"2.0.21\" apply false\n" +
+                "    id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.0.21\" apply false\n" +
+                "}\n");
+
+        // gradle.properties
+        write(new File(outRoot, "gradle.properties"),
+                "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\n" +
+                "android.useAndroidX=true\n" +
+                "kotlin.code.style=official\n");
+
+        // app/build.gradle.kts
+        write(new File(appDir, "build.gradle.kts"),
+                "plugins {\n" +
+                "    id(\"com.android.application\")\n" +
+                "    id(\"org.jetbrains.kotlin.android\")\n" +
+                "    id(\"org.jetbrains.kotlin.plugin.compose\")\n" +
+                "}\n\n" +
+                "android {\n" +
+                "    namespace = \"" + pkg + "\"\n" +
+                "    compileSdk = 34\n" +
+                "    defaultConfig {\n" +
+                "        applicationId = \"" + pkg + "\"\n" +
+                "        minSdk = 24\n" +
+                "        targetSdk = 34\n" +
+                "        versionCode = " + Math.max(1, project.versionCode) + "\n" +
+                "        versionName = \"" + esc(project.versionName) + "\"\n" +
+                "    }\n" +
+                "    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }\n" +
+                "    kotlinOptions { jvmTarget = \"17\" }\n" +
+                "    buildFeatures { compose = true }\n" +
+                "}\n\n" +
+                "dependencies {\n" +
+                "    implementation(platform(\"androidx.compose:compose-bom:2024.10.01\"))\n" +
+                "    implementation(\"androidx.activity:activity-compose:1.9.3\")\n" +
+                "    implementation(\"androidx.compose.material3:material3\")\n" +
+                "    implementation(\"androidx.compose.ui:ui\")\n" +
+                "    implementation(\"androidx.compose.ui:ui-tooling-preview\")\n" +
+                "    implementation(\"androidx.navigation:navigation-compose:2.8.4\")\n" +
+                "}\n");
+
+        // AndroidManifest.xml
+        StringBuilder permXml = new StringBuilder();
+        for (String perm : project.permissions) {
+            permXml.append("    <uses-permission android:name=\"").append(perm).append("\" />\n");
+        }
+        write(new File(mainDir, "AndroidManifest.xml"),
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n" +
+                permXml +
+                "    <application android:label=\"@string/app_name\" android:theme=\"@android:style/Theme.Material.NoActionBar\">\n" +
+                "        <activity android:name=\".MainActivity\" android:exported=\"true\">\n" +
+                "            <intent-filter>\n" +
+                "                <action android:name=\"android.intent.action.MAIN\" />\n" +
+                "                <category android:name=\"android.intent.category.LAUNCHER\" />\n" +
+                "            </intent-filter>\n" +
+                "        </activity>\n" +
+                "    </application>\n" +
+                "</manifest>\n");
+
+        write(new File(resValues, "strings.xml"),
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n" +
+                "    <string name=\"app_name\">" + project.appName.replace("&", "&amp;").replace("<", "&lt;") + "</string>\n" +
+                "</resources>\n");
+
+        // Theme.kt
+        ZxThemeSpec t = project.globalTheme;
+        write(new File(themeDir, "ZxTheme.kt"),
+                "package " + pkg + ".ui.theme\n\n" +
+                "import androidx.compose.material3.MaterialTheme\n" +
+                "import androidx.compose.material3.darkColorScheme\n" +
+                "import androidx.compose.runtime.Composable\n" +
+                "import androidx.compose.ui.graphics.Color\n\n" +
+                "private val ZxColors = darkColorScheme(\n" +
+                "    primary = Color(" + colorLit(t.primaryColor, "0xFF00FF87") + "),\n" +
+                "    secondary = Color(" + colorLit(t.accentColor, "0xFF00E5FF") + "),\n" +
+                "    background = Color(" + colorLit(t.backgroundColor, "0xFF060608") + "),\n" +
+                "    surface = Color(" + colorLit(t.cardColor, "0xFF13161B") + "),\n" +
+                "    onBackground = Color(" + colorLit(t.textColor, "0xFFF5F7FA") + "),\n" +
+                "    onSurface = Color(" + colorLit(t.textColor, "0xFFF5F7FA") + ")\n" +
+                ")\n\n" +
+                "@Composable\nfun ZxTheme(content: @Composable () -> Unit) {\n" +
+                "    MaterialTheme(colorScheme = ZxColors, content = content)\n" +
+                "}\n");
+
+        // MainActivity.kt with NavHost
+        String startRoute = start != null ? routeOf(start.name) : "home";
+        StringBuilder imports = new StringBuilder();
+        StringBuilder routes = new StringBuilder();
+        int widgetTotal = 0;
+
+        for (ZxActivitySpec act : active) {
+            String cls = ProjectCodeGenerator.sanitizeClassName(act.name);
+            String fn = cls + "Screen";
+            String route = routeOf(act.name);
+            imports.append("import ").append(pkg).append(".ui.screens.").append(fn).append("\n");
+            routes.append("            composable(\"").append(route).append("\") { ")
+                  .append(fn).append("(onNavigate = { target -> navController.navigate(target) }, onBack = { navController.popBackStack() }) }\n");
+
+            write(new File(screenDir, fn + ".kt"), buildComposeScreen(pkg, fn, act, project));
+            widgetTotal += act.widgets != null ? act.widgets.size() : 0;
+        }
+
+        write(new File(ktDir, "MainActivity.kt"),
+                "package " + pkg + "\n\n" +
+                "import android.os.Bundle\n" +
+                "import androidx.activity.ComponentActivity\n" +
+                "import androidx.activity.compose.setContent\n" +
+                "import androidx.activity.enableEdgeToEdge\n" +
+                "import androidx.navigation.compose.NavHost\n" +
+                "import androidx.navigation.compose.composable\n" +
+                "import androidx.navigation.compose.rememberNavController\n" +
+                "import " + pkg + ".ui.theme.ZxTheme\n" +
+                imports + "\n" +
+                "class MainActivity : ComponentActivity() {\n" +
+                "    override fun onCreate(savedInstanceState: Bundle?) {\n" +
+                "        super.onCreate(savedInstanceState)\n" +
+                "        enableEdgeToEdge()\n" +
+                "        setContent {\n" +
+                "            ZxTheme {\n" +
+                "                val navController = rememberNavController()\n" +
+                "                NavHost(navController = navController, startDestination = \"" + startRoute + "\") {\n" +
+                routes +
+                "                }\n" +
+                "            }\n" +
+                "        }\n" +
+                "    }\n" +
+                "}\n");
+
+        return widgetTotal;
+    }
+
+    private static String buildComposeScreen(String pkg, String fn, ZxActivitySpec act, ZxProject project) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("package ").append(pkg).append(".ui.screens\n\n");
+        sb.append("import androidx.compose.foundation.layout.*\n");
+        sb.append("import androidx.compose.foundation.rememberScrollState\n");
+        sb.append("import androidx.compose.foundation.verticalScroll\n");
+        sb.append("import androidx.compose.material3.*\n");
+        sb.append("import androidx.compose.runtime.*\n");
+        sb.append("import androidx.compose.ui.Modifier\n");
+        sb.append("import androidx.compose.ui.text.font.FontWeight\n");
+        sb.append("import androidx.compose.ui.unit.dp\n\n");
+        sb.append("@Composable\n");
+        sb.append("fun ").append(fn).append("(onNavigate: (String) -> Unit, onBack: () -> Unit) {\n");
+        sb.append("    Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {\n");
+        sb.append("        Column(\n");
+        sb.append("            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),\n");
+        sb.append("            verticalArrangement = Arrangement.spacedBy(12.dp)\n");
+        sb.append("        ) {\n");
+
+        for (int i = 0; i < act.widgets.size(); i++) {
+            ZxWidgetSpec w = act.widgets.get(i);
+            String clickCode = buildClickCode(w.action, project);
+            if (w.type.contains("BUTTON")) {
+                sb.append("            Button(onClick = { ").append(clickCode).append(" }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {\n");
+                sb.append("                Text(\"").append(esc(w.prop("text", w.label))).append("\", fontWeight = FontWeight.Bold)\n");
+                sb.append("            }\n");
+            } else if ("INPUT".equals(w.type)) {
+                sb.append("            var input").append(i).append(" by remember { mutableStateOf(\"\") }\n");
+                sb.append("            OutlinedTextField(value = input").append(i).append(", onValueChange = { input").append(i)
+                  .append(" = it }, label = { Text(\"").append(esc(w.prop("hint", "Input"))).append("\") }, modifier = Modifier.fillMaxWidth())\n");
+            } else if ("SWITCH".equals(w.type)) {
+                sb.append("            var checked").append(i).append(" by remember { mutableStateOf(").append("true".equalsIgnoreCase(w.prop("checked", "true"))).append(") }\n");
+                sb.append("            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {\n");
+                sb.append("                Text(\"").append(esc(w.prop("text", w.label))).append("\")\n");
+                sb.append("                Switch(checked = checked").append(i).append(", onCheckedChange = { checked").append(i).append(" = it })\n");
+                sb.append("            }\n");
+            } else if ("DIVIDER".equals(w.type)) {
+                sb.append("            HorizontalDivider()\n");
+            } else if ("TEXT".equals(w.type)) {
+                sb.append("            Text(\"").append(esc(w.prop("text", w.label))).append("\", style = MaterialTheme.typography.titleMedium)\n");
+            } else {
+                sb.append("            Card(modifier = Modifier.fillMaxWidth(), onClick = { ").append(clickCode).append(" }) {\n");
+                sb.append("                Column(modifier = Modifier.padding(16.dp)) {\n");
+                sb.append("                    Text(\"").append(esc(w.prop("title", w.label))).append("\", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n");
+                String sub = w.prop("subtitle", "");
+                if (!sub.isEmpty()) {
+                    sb.append("                    Spacer(modifier = Modifier.height(4.dp))\n");
+                    sb.append("                    Text(\"").append(esc(sub)).append("\", style = MaterialTheme.typography.bodySmall)\n");
+                }
+                sb.append("                }\n            }\n");
+            }
+        }
+        sb.append("        }\n    }\n}\n");
+        return sb.toString();
+    }
+
+    private static String buildClickCode(ZxActionSpec action, ZxProject project) {
+        if (action == null || ZxActionSpec.NONE.equals(action.type)) return "";
+        if (ZxActionSpec.GO_BACK.equals(action.type)) return "onBack()";
+        if (ZxActionSpec.OPEN_ACTIVITY.equals(action.type)) {
+            ZxActivitySpec target = project.findActivityById(action.target);
+            if (target != null && target.enabled) {
+                return "onNavigate(\"" + routeOf(target.name) + "\")";
+            }
+        }
+        return "";
+    }
+
+    private static String routeOf(String name) {
+        return name.replaceAll("[^a-zA-Z0-9]", "").toLowerCase();
+    }
+
+    private static String colorLit(String hex, String fallback) {
+        if (hex == null) return fallback;
+        String c = hex.trim().replace("#", "");
+        if (c.length() == 6) return "0xFF" + c.toUpperCase();
+        if (c.length() == 8) return "0x" + c.toUpperCase();
+        return fallback;
+    }
+
+    private static String esc(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
+    }
+
+    private static void write(File f, String content) throws Exception {
+        try (OutputStreamWriter w = new OutputStreamWriter(new FileOutputStream(f), StandardCharsets.UTF_8)) {
+            w.write(content);
+        }
+    }
+}

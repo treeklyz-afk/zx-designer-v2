@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ZX Designer</string>
+    <string name="tagline">Create stunning apps without coding.</string>
+    <string name="welcome_title">Welcome to ZX Designer</string>
+    <string name="version_label">v2.0.0</string>
+</resources>

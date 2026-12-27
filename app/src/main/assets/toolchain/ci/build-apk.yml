@@ -1,0 +1,49 @@
+name: Build ZX Designer APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Build Tools 34.0.0 & Platform 34
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Build APK (Debug or Signed Release)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ZX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ZX_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ZX_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ZX_KEY_PASSWORD }}
+        run: |
+          if [ -f "./gradlew" ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/*.apk output.apk
+          else
+            bash zx_build.sh
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zx-generated-apk
+          path: |
+            *.apk
+            app/build/outputs/apk/**/*.apk
+          retention-days: 14

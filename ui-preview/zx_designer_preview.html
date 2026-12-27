@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZX Designer V2 — Complete Interactive UI Preview</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    .phone-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .phone-scroll::-webkit-scrollbar-thumb { background: #263140; border-radius: 4px; }
+    .neon-glow { box-shadow: 0 0 28px rgba(0,255,135,0.22); }
+    .grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(0,255,135,0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0,255,135,0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen p-4">
+  <div class="max-w-6xl mx-auto flex flex-col lg:flex-row gap-6 items-start">
+
+    <!-- Screen Selector Sidebar -->
+    <div class="w-full lg:w-72 shrink-0 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-3">
+        <div>
+          <div class="text-sm font-bold tracking-wide">ZX DESIGNER V2</div>
+          <div class="text-xs text-[var(--muted-foreground)]">16 Interactive Screens</div>
+        </div>
+        <span class="px-2 py-0.5 rounded-md text-xs font-bold" style="background:#143123;color:#00FF87;border:1px solid #00FF8755">APK UI</span>
+      </div>
+      <div id="screen-nav" class="flex lg:flex-col gap-1.5 overflow-x-auto pb-2 lg:pb-0"></div>
+      <div class="pt-2 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)] space-y-1">
+        <div><strong class="text-[var(--foreground)]">Theme:</strong> Pure Black + Neon Green (#00FF87)</div>
+        <div><strong class="text-[var(--foreground)]">Toolchain:</strong> assets/toolchain/ (ecj, d8, apksigner, android.jar, aapt2, zipalign)</div>
+      </div>
+    </div>
+
+    <!-- Phone Preview Stage -->
+    <div class="flex-1 w-full flex flex-col items-center gap-4">
+      <div class="flex flex-wrap items-center justify-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">Active Screen: <strong id="active-label" class="text-[var(--foreground)]">Splash</strong></span>
+        <button id="accent-toggle" class="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] hover:opacity-90">Accent: Neon Green</button>
+      </div>
+
+      <!-- Mobile Frame (360 x 720) -->
+      <div id="phone-frame" class="w-full max-w-[360px] h-[680px] rounded-[34px] border-[4px] border-[#2A3340] bg-[#050709] text-[#F5F7FA] overflow-hidden flex flex-col shadow-2xl relative">
+        <!-- Status Bar -->
+        <div class="h-6 px-5 flex items-center justify-between text-[11px] text-[#8E99A8] bg-[#040608] shrink-0">
+          <span>9:41</span>
+          <span class="w-16 h-3 rounded-full bg-[#11151B]"></span>
+          <span>5G 100%</span>
+        </div>
+        <!-- Screen Body -->
+        <div id="phone-body" class="flex-1 overflow-y-auto phone-scroll flex flex-col"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ACCENTS = [
+      { name: 'Neon Green', hex: '#00FF87', soft: '#123022', dark: '#04140B' },
+      { name: 'Cyber Cyan', hex: '#00E5FF', soft: '#0E2933', dark: '#021216' },
+      { name: 'Royal Purple', hex: '#7C4DFF', soft: '#1E1538', dark: '#FFFFFF' },
+      { name: 'Solar Orange', hex: '#FF9100', soft: '#2E1E0B', dark: '#140C02' },
+    ];
+    let accentIdx = 0;
+    const A = () => ACCENTS[accentIdx];
+
+    const state = {
+      screen: 'splash',
+      appName: 'Neon Store',
+      pkg: 'com.zx.neonstore',
+      version: '1.0.0',
+      authTab: 'login',
+      themeTab: 'Background',
+      backend: 'FIREBASE',
+      activities: [
+        { name: 'SplashActivity', title: 'Splash', type: 'Splash', start: true, on: true },
+        { name: 'LoginActivity', title: 'Login', type: 'Login', start: false, on: true },
+        { name: 'RegisterActivity', title: 'Register', type: 'Register', start: false, on: true },
+        { name: 'HomeActivity', title: 'Home', type: 'Dashboard', start: false, on: true },
+        { name: 'SettingsActivity', title: 'Settings', type: 'Settings', start: false, on: true },
+        { name: 'ProfileActivity', title: 'Profile', type: 'Profile', start: false, on: true },
+      ],
+      canvasCat: 'BASIC',
+      showGrid: true,
+      selectedId: 2,
+      canvasWidgets: [
+        { id: 1, type: 'TEXT', label: 'Discover', sub: '', h: 32 },
+        { id: 2, type: 'BANNER_CARD', label: 'Featured Launch', sub: 'Tap to customize image & action', h: 112 },
+        { id: 3, type: 'FEATURE_CARD', label: 'Analytics  +24%', sub: 'Real-time overview', h: 68 },
+        { id: 4, type: 'GRADIENT_BUTTON', label: 'Open Profile', sub: '', h: 44 },
+        { id: 5, type: 'CUSTOM_NAV', label: 'Home  •  Explore  •  Saved  •  Profile', sub: '', h: 44 },
+      ],
+      assetTab: 'Images',
+      buildProgress: 100,
+    };
+
+    const WIDGETS = {
+      BASIC: ['Text', 'Image', 'Icon', 'Button', 'Input', 'Divider', 'Progress', 'Switch'],
+      CARDS: ['Basic Card', 'Banner Card', 'Image Card', 'Profile Card', 'Product Card', 'Feature Card', 'Category'],
+      PREMIUM: ['Grad Btn', 'Anim Btn', 'Glass Card', 'Pro Banner', 'FAB', 'Custom Nav'],
+      BACKEND: ['FB Login', 'FB Data', 'SB Login', 'SB Data', 'API Data'],
+      LAYOUT: ['Linear', 'Vertical', 'Horizontal', 'Grid', 'Scroll', 'Container'],
+    };
+
+    const SCREENS = [
+      ['splash', '1. Splash'],
+      ['welcome', '2. Welcome'],
+      ['auth', '3. Auth (Login/Reg)'],
+      ['home', '4. Home Dashboard'],
+      ['details', '5. Create App Details'],
+      ['theme', '6. Background & Theme'],
+      ['backend', '7. Backend Manager'],
+      ['activities', '8. Activity Manager'],
+      ['canvas', '9. Visual Canvas'],
+      ['props', '10. Property Editor'],
+      ['assets', '11. Asset Manager'],
+      ['libs', '12. Library Manager'],
+      ['preview', '13. Live Preview'],
+      ['build', '14. Build APK'],
+      ['success', '15. APK Success'],
+      ['diag', '16. Diagnostics'],
+    ];
+
+    function go(id) {
+      state.screen = id;
+      render();
+    }
+
+    function topBar(title, sub, actionLabel, onAction) {
+      return `
+        <div class="px-3 py-2.5 bg-[#080B0F] border-b border-[#1E2632] flex items-center gap-2 shrink-0">
+          <button onclick="go('home')" class="w-8 h-8 rounded-lg bg-[#12161D] flex items-center justify-center text-sm">←</button>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm font-bold truncate">${title}</div>
+            ${sub ? `<div class="text-[11px] text-[#8E99A8] truncate">${sub}</div>` : ''}
+          </div>
+          ${actionLabel ? `<button onclick="${onAction}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold" style="background:${A().hex};color:${A().dark}">${actionLabel}</button>` : ''}
+        </div>`;
+    }
+
+    function renderNav() {
+      document.getElementById('screen-nav').innerHTML = SCREENS.map(([id, label]) => {
+        const active = state.screen === id;
+        return `<button onclick="go('${id}')" class="whitespace-nowrap text-left px-3 py-2 rounded-xl text-xs font-medium border transition ${active ? 'font-bold' : 'border-transparent hover:bg-[var(--background)] text-[var(--muted-foreground)]'}"
+          style="${active ? `background:${A().soft};color:${A().hex};border-color:${A().hex}66` : ''}">${label}</button>`;
+      }).join('');
+      const found = SCREENS.find(s => s[0] === state.screen);
+      document.getElementById('active-label').textContent = found ? found[1] : state.screen;
+    }
+
+    function renderScreen() {
+      const a = A();
+      const s = state.screen;
+
+      if (s === 'splash') return `
+        <div class="flex-1 flex flex-col items-center justify-center relative overflow-hidden bg-[#020406]">
+          <div class="absolute w-64 h-64 rounded-full blur-3xl opacity-30" style="background:${a.hex}"></div>
+          <div class="w-24 h-24 rounded-3xl flex items-center justify-center text-4xl font-black border-2 neon-glow relative" style="background:#0B1F16;border-color:${a.hex};color:${a.hex}">ZX</div>
+          <div class="mt-5 text-2xl font-black tracking-[0.18em]">ZX DESIGNER</div>
+          <div class="mt-1 text-[11px] font-bold tracking-[0.2em]" style="color:${a.hex}">NO-CODE STUDIO • V2</div>
+          <div class="w-40 h-1.5 rounded-full bg-[#151A22] mt-8 overflow-hidden">
+            <div class="h-full w-3/4 rounded-full" style="background:${a.hex}"></div>
+          </div>
+          <button onclick="go('welcome')" class="mt-8 px-4 py-2 rounded-xl text-xs font-bold border" style="border-color:${a.hex}66;color:${a.hex}">Tap to continue →</button>
+        </div>`;
+
+      if (s === 'welcome') return `
+        <div class="flex-1 p-6 flex flex-col justify-between items-center text-center relative">
+          <div class="mt-8 flex flex-col items-center">
+            <div class="w-20 h-20 rounded-2xl flex items-center justify-center text-3xl font-black border-2" style="background:#0D2419;border-color:${a.hex};color:${a.hex}">ZX</div>
+            <h1 class="mt-6 text-2xl font-black leading-tight">Welcome to<br/>ZX Designer</h1>
+            <p class="mt-2 text-xs text-[#9AA5B4]">Create stunning apps without coding.<br/>Visual canvas, themes, backends & APK builds.</p>
+          </div>
+          <div class="w-full space-y-2.5">
+            <button onclick="state.authTab='login';go('auth')" class="w-full py-3 rounded-xl text-sm font-bold" style="background:${a.hex};color:${a.dark}">Login</button>
+            <button onclick="state.authTab='reg';go('auth')" class="w-full py-3 rounded-xl text-sm font-bold bg-[#141922] border border-[#2C3646]">Create Account</button>
+            <button onclick="go('home')" class="w-full py-2 text-xs font-bold" style="color:${a.hex}">Continue as Guest →</button>
+            <div class="text-[11px] text-[#667282] pt-1">Offline-first • Local projects work without cloud login</div>
+          </div>
+        </div>`;
+
+      if (s === 'auth') return `
+        ${topBar('Account', 'Local offline credentials', '', '')}
+        <div class="p-4 space-y-3">
+          <div class="grid grid-cols-2 gap-1 p-1 bg-[#12161D] rounded-xl border border-[#222A36]">
+            <button onclick="state.authTab='login';render()" class="py-2 rounded-lg text-xs font-bold" style="${state.authTab==='login' ? `background:${a.hex};color:${a.dark}` : 'color:#9AA5B4'}">Login</button>
+            <button onclick="state.authTab='reg';render()" class="py-2 rounded-lg text-xs font-bold" style="${state.authTab==='reg' ? `background:${a.hex};color:${a.dark}` : 'color:#9AA5B4'}">Create Account</button>
+          </div>
+          <div class="text-lg font-bold pt-2">${state.authTab==='login' ? 'Sign in to workspace' : 'Create ZX account'}</div>
+          ${state.authTab==='reg' ? `<input class="w-full px-3 py-2.5 rounded-xl bg-[#0B0E13] border border-[#222A36] text-xs" placeholder="Full name" />` : ''}
+          <input class="w-full px-3 py-2.5 rounded-xl bg-[#0B0E13] border border-[#222A36] text-xs" placeholder="Email address" />
+          <input type="password" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0E13] border border-[#222A36] text-xs" placeholder="Password" />
+          ${state.authTab==='reg' ? `<input type="password" class="w-full px-3 py-2.5 rounded-xl bg-[#0B0E13] border border-[#222A36] text-xs" placeholder="Confirm password" />` : `
+            <div class="flex justify-between text-[11px]"><span style="color:#00E5FF">Show password</span><span class="text-[#8E99A8]">Forgot password?</span></div>`}
+          <button onclick="go('home')" class="w-full py-3 rounded-xl text-sm font-bold" style="background:${a.hex};color:${a.dark}">${state.authTab==='login' ? 'Login' : 'Create Account'}</button>
+          <button onclick="go('home')" class="w-full py-2 text-xs font-bold" style="color:${a.hex}">Skip & Continue as Guest</button>
+        </div>`;
+
+      if (s === 'home') return `
+        <div class="p-4 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center font-black text-xs border" style="background:#0E261B;border-color:${a.hex};color:${a.hex}">ZX</div>
+            <div><div class="text-base font-bold leading-tight">ZX Designer</div><div class="text-[11px] text-[#9AA5B4]">Hi, Guest Builder</div></div>
+          </div>
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-bold" style="background:${a.soft};color:${a.hex}">v2.0</span>
+        </div>
+        <div class="px-4 pb-4 space-y-3">
+          <div onclick="go('details')" class="cursor-pointer rounded-2xl p-4 border" style="background:linear-gradient(135deg,${a.soft},#0A1116);border-color:${a.hex}66">
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded" style="background:${a.hex}22;color:${a.hex}">+ NEW PROJECT</span>
+            <div class="text-lg font-bold mt-2">Create New Design</div>
+            <div class="text-[11px] text-[#9AA5B4] mt-0.5">Wizard: Details → Theme → Backend → Activities → Canvas</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div onclick="go('activities')" class="cursor-pointer rounded-2xl p-3.5 bg-[#12161D] border border-[#222A36]">
+              <div class="text-lg" style="color:#00E5FF">▢</div>
+              <div class="text-sm font-bold mt-1">My Projects</div>
+              <div class="text-[11px] text-[#9AA5B4]">Manage apps</div>
+            </div>
+            <div onclick="go('preview')" class="cursor-pointer rounded-2xl p-3.5 bg-[#12161D] border border-[#222A36]">
+              <div class="text-lg" style="color:#7C4DFF">✦</div>
+              <div class="text-sm font-bold mt-1">Templates</div>
+              <div class="text-[11px] text-[#9AA5B4]">Starter layouts</div>
+            </div>
+          </div>
+          <div class="text-[11px] font-bold text-[#667282] tracking-wider pt-1">RECENT PROJECTS</div>
+          <div onclick="go('canvas')" class="cursor-pointer rounded-2xl p-3 bg-[#12161D] border border-[#222A36] flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black" style="background:${a.hex};color:${a.dark}">N</div>
+            <div class="flex-1 min-w-0"><div class="text-sm font-bold">${state.appName}</div><div class="text-[11px] text-[#9AA5B4] truncate">${state.pkg} • 6 screens</div></div>
+            <span class="text-[#667282]">›</span>
+          </div>
+          <div onclick="go('diag')" class="cursor-pointer rounded-2xl p-3 bg-[#12161D] border border-[#222A36] flex items-center gap-3">
+            <span class="text-lg">⚙</span>
+            <div class="flex-1"><div class="text-sm font-bold">Settings</div><div class="text-[11px] text-[#9AA5B4]">Toolchain, account & diagnostics</div></div>
+            <span class="text-[#667282]">›</span>
+          </div>
+        </div>`;
+
+      if (s === 'details') return `
+        ${topBar('Create App Details', 'Step 1 of 4 • Identity', '', '')}
+        <div class="p-4 space-y-3">
+          <div class="p-3 rounded-2xl border flex items-center gap-3" style="background:${a.soft};border-color:${a.hex}55">
+            <div class="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-xl border" style="border-color:${a.hex};color:${a.hex}">N</div>
+            <div><div class="text-sm font-bold">App Icon</div><div class="text-[11px] text-[#9AA5B4]">Pick PNG/JPG from gallery</div><span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold" style="background:${a.hex}22;color:${a.hex}">SELECT ICON</span></div>
+          </div>
+          <div><label class="text-[11px] text-[#8E99A8] font-bold">1. APP NAME *</label><input oninput="state.appName=this.value" value="${state.appName}" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-[#0B0E13] border border-[#222A36] text-xs" /></div>
+          <div><label class="text-[11px] text-[#8E99A8] font-bold">2. PACKAGE NAME *</label><input oninput="state.pkg=this.value" value="${state.pkg}" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-[#0B0E13] border border-[#222A36] text-xs" /></div>
+          <div><label class="text-[11px] text-[#8E99A8] font-bold">3. APP VERSION *</label><input value="${state.version}" class="w-full mt-1 px-3 py-2.5 rounded-xl bg-[#0B0E13] border border-[#222A36] text-xs" /></div>
+          <div><label class="text-[11px] text-[#8E99A8] font-bold">4. DESCRIPTION</label><textarea class="w-full mt-1 px-3 py-2 rounded-xl bg-[#0B0E13] border border-[#222A36] text-xs" rows="2">Built visually with ZX Designer v2</textarea></div>
+          <div class="grid grid-cols-2 gap-2 pt-2">
+            <button onclick="go('home')" class="py-2.5 rounded-xl text-xs font-bold bg-[#171C25] border border-[#2C3646]">← Back</button>
+            <button onclick="go('theme')" class="py-2.5 rounded-xl text-xs font-bold" style="background:${a.hex};color:${a.dark}">Next: Theme →</button>
+          </div>
+        </div>`;
+
+      if (s === 'theme') return `
+        ${topBar('Background & Theme', 'Step 2 of 4 • Visual Style', 'Next →', "go('backend')")}
+        <div class="p-4 space-y-3">
+          <div class="h-24 rounded-2xl border p-3 flex flex-col justify-center" style="background:linear-gradient(135deg,#06080B,${a.soft});border-color:${a.hex}55">
+            <div class="text-sm font-bold">Global Theme Preview</div>
+            <div class="text-[11px] text-[#9AA5B4]">Anim: FADE • Particles: NEON_DOTS</div>
+            <div class="mt-2 w-24 py-1 rounded-lg text-[10px] font-bold text-center" style="background:${a.hex};color:${a.dark}">Sample Button</div>
+          </div>
+          <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#12161D] border border-[#222A36] text-[10.5px] font-bold">
+            ${['Background','Colors','Animation','Type'].map(t => `<button onclick="state.themeTab='${t}';render()" class="py-1.5 rounded-lg" style="${state.themeTab===t?`background:${a.hex};color:${a.dark}`:'color:#9AA5B4'}">${t}</button>`).join('')}
+          </div>
+          <div class="p-3 rounded-2xl bg-[#12161D] border border-[#222A36] space-y-2.5 text-xs">
+            ${state.themeTab==='Colors' ? `
+              <div class="font-bold">Accent Presets</div>
+              <div class="flex gap-2">${ACCENTS.map((ac,i)=>`<button onclick="accentIdx=${i};render()" class="w-8 h-8 rounded-full border-2" style="background:${ac.hex};border-color:${i===accentIdx?'#fff':'transparent'}"></button>`).join('')}</div>
+              <div class="flex justify-between"><span>Primary</span><span class="font-mono" style="color:${a.hex}">${a.hex}</span></div>
+              <div class="flex justify-between"><span>Accent</span><span class="font-mono text-[#00E5FF]">#00E5FF</span></div>
+              <div class="flex justify-between"><span>Card</span><span class="font-mono text-[#9AA5B4]">#13161B</span></div>
+            ` : `
+              <div class="font-bold">${state.themeTab} Settings</div>
+              <div class="flex gap-1.5">${['SOLID','GRADIENT','IMAGE'].map(x=>`<span class="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-[#171C25] border border-[#2C3646]">${x}</span>`).join('')}</div>
+              <button class="w-full py-2 rounded-xl font-bold" style="background:${a.hex};color:${a.dark}">Pick Gallery Image</button>
+              <div class="text-[11px] text-[#9AA5B4]">Blur, Opacity, Image Fit & Per-Screen overrides supported.</div>
+            `}
+          </div>
+        </div>`;
+
+      if (s === 'backend') return `
+        ${topBar('Backend Manager', 'Step 3 of 4 • Cloud', 'Next →', "go('activities')")}
+        <div class="p-4 space-y-2.5">
+          <div class="text-[10.5px] text-[#FFD740]">Security: Never embed Firebase private keys or Supabase service_role keys in APKs.</div>
+          ${[['NONE','No Backend','Offline local app'],['FIREBASE','Firebase','google-services.json + Auth/Firestore'],['SUPABASE','Supabase','Project URL + public anon key'],['REST','REST API','Custom JSON HTTP endpoints']].map(([id,t,sub])=>{
+            const sel = state.backend === id;
+            return `<div onclick="state.backend='${id}';render()" class="cursor-pointer p-3 rounded-2xl border flex items-center justify-between" style="background:${sel?a.soft:'#12161D'};border-color:${sel?a.hex:'#222A36'}">
+              <div><div class="text-sm font-bold">${t}</div><div class="text-[11px] text-[#9AA5B4]">${sub}</div></div>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold" style="color:${sel?a.hex:'#667282'}">${sel?'ACTIVE':'SELECT'}</span>
+            </div>`;
+          }).join('')}
+          ${state.backend==='FIREBASE'?`<div class="p-3 rounded-2xl bg-[#12161D] border border-[#222A36] space-y-2 text-xs">
+            <button class="w-full py-2 rounded-xl font-bold" style="background:${a.hex};color:${a.dark}">Import google-services.json</button>
+            <div class="text-[11px] text-[#9AA5B4]">Checks package match (${state.pkg}) • Auth • Firestore • RTDB • Storage • FCM</div>
+          </div>`:''}
+          ${state.backend==='SUPABASE'?`<div class="p-3 rounded-2xl bg-[#12161D] border border-[#222A36] space-y-2 text-xs">
+            <input class="w-full px-2.5 py-2 rounded-lg bg-[#0B0E13] border border-[#222A36]" placeholder="https://xyz.supabase.co" />
+            <input class="w-full px-2.5 py-2 rounded-lg bg-[#0B0E13] border border-[#222A36]" placeholder="Anon / Publishable Key" />
+            <button class="w-full py-2 rounded-xl font-bold" style="background:${a.hex};color:${a.dark}">Test Live Connection</button>
+          </div>`:''}
+        </div>`;
+
+      if (s === 'activities') return `
+        ${topBar('Activity Manager', 'Step 4 of 4 • Screens', 'Canvas →', "go('canvas')")}
+        <div class="p-4 space-y-2.5">
+          <button onclick="state.activities.push({name:'OrdersActivity',title:'Orders',type:'Custom',start:false,on:true});render()" class="w-full py-2.5 rounded-xl text-xs font-bold" style="background:${a.hex};color:${a.dark}">+ CREATE NEW ACTIVITY</button>
+          ${state.activities.map((ac,i)=>`
+            <div class="p-3 rounded-2xl border" style="background:${ac.start?a.soft:'#12161D'};border-color:${ac.start?a.hex+'77':'#222A36'}">
+              <div class="flex items-center justify-between">
+                <div><div class="text-sm font-bold">${ac.title}</div><div class="text-[10.5px] text-[#9AA5B4]">${ac.name} • ${ac.type}${ac.start?' • START':''}</div></div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${ac.on?a.hex+'22':'#222A36'};color:${ac.on?a.hex:'#667282'}">${ac.on?'ON':'OFF'}</span>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 mt-2 text-[10.5px] font-bold">
+                <button onclick="go('canvas')" class="py-1.5 rounded-lg" style="background:${a.hex};color:${a.dark}">Canvas</button>
+                <button onclick="state.activities.forEach(x=>x.start=false);state.activities[${i}].start=true;render()" class="py-1.5 rounded-lg bg-[#171C25] border border-[#2C3646]">${ac.start?'★ Start':'Set Start'}</button>
+                <button onclick="state.activities.splice(${i},1);render()" class="py-1.5 rounded-lg bg-[#2A1215] text-[#FF5252]">Delete</button>
+              </div>
+            </div>`).join('')}
+        </div>`;
+
+      if (s === 'canvas') return `
+        <div class="px-2 py-2 bg-[#080B0F] border-b border-[#1E2632] flex items-center gap-1.5 shrink-0">
+          <button onclick="go('activities')" class="w-7 h-7 rounded-lg bg-[#12161D] text-xs">←</button>
+          <div class="flex-1 text-xs font-bold truncate">Home ▾</div>
+          <button class="px-1.5 py-1 text-xs text-[#9AA5B4]">↶</button>
+          <button class="px-1.5 py-1 text-xs text-[#9AA5B4]">↷</button>
+          <button onclick="go('preview')" class="px-1.5 py-1 text-xs font-bold" style="color:${a.hex}">▶</button>
+          <button onclick="go('build')" class="px-2 py-1 rounded-lg text-[10px] font-bold" style="background:${a.hex};color:${a.dark}">APK</button>
+        </div>
+        <div class="px-2 py-1 bg-[#0B0E13] border-b border-[#1A212C] flex items-center gap-1 text-[10px] font-bold shrink-0">
+          <button onclick="state.showGrid=!state.showGrid;render()" class="px-2 py-0.5 rounded bg-[#12161D] border border-[#222A36]">Grid</button>
+          <button class="px-2 py-0.5 rounded bg-[#12161D] border border-[#222A36]">Layers</button>
+          <button class="px-2 py-0.5 rounded bg-[#12161D] border border-[#222A36]">100%</button>
+          <button onclick="go('props')" class="ml-auto px-2 py-0.5 rounded" style="background:${a.soft};color:${a.hex}">Edit Props</button>
+        </div>
+        <!-- Middle Phone Canvas -->
+        <div class="flex-1 p-2.5 overflow-y-auto phone-scroll flex flex-col gap-2 ${state.showGrid?'grid-bg':''}">
+          ${state.canvasWidgets.map(w => {
+            const sel = w.id === state.selectedId;
+            if (w.type === 'TEXT') return `<div onclick="state.selectedId=${w.id};render()" class="cursor-pointer text-lg font-bold px-1 ${sel?'ring-2 rounded-lg':''}" style="${sel?`--tw-ring-color:${a.hex}`:''}">${w.label}</div>`;
+            if (w.type === 'GRADIENT_BUTTON') return `<div onclick="state.selectedId=${w.id};render()" class="cursor-pointer py-2.5 rounded-xl text-center text-xs font-bold ${sel?'ring-2':''}" style="background:linear-gradient(90deg,${a.hex},#00E5FF);color:#04140B">${w.label}</div>`;
+            if (w.type === 'CUSTOM_NAV') return `<div onclick="state.selectedId=${w.id};render()" class="cursor-pointer mt-auto py-2.5 px-2 rounded-2xl bg-[#12151B] border border-[#28303D] text-[10px] font-bold text-center" style="color:${a.hex}">${w.label}</div>`;
+            return `<div onclick="state.selectedId=${w.id};render()" class="cursor-pointer p-3 rounded-2xl border ${sel?'ring-2':''}" style="background:linear-gradient(135deg,#10241A,#0D1116);border-color:${sel?a.hex:'#28303D'};${sel?`--tw-ring-color:${a.hex}`:''}">
+              <div class="text-[9px] font-bold" style="color:${a.hex}">${w.type}</div>
+              <div class="text-sm font-bold">${w.label}</div>
+              ${w.sub?`<div class="text-[11px] text-[#9AA5B4]">${w.sub}</div>`:''}
+            </div>`;
+          }).join('')}
+        </div>
+        <!-- Compact Bottom Widget Library -->
+        <div class="bg-[#080B0F] border-t border-[#1E2632] p-2 shrink-0 space-y-1.5">
+          <div class="flex gap-1 overflow-x-auto phone-scroll">
+            ${Object.keys(WIDGETS).map(c => `<button onclick="state.canvasCat='${c}';render()" class="px-2 py-1 rounded-md text-[10px] font-bold whitespace-nowrap" style="${state.canvasCat===c?`background:${a.hex};color:${a.dark}`:'background:#12161D;color:#9AA5B4'}">${c}</button>`).join('')}
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto phone-scroll pb-0.5">
+            ${WIDGETS[state.canvasCat].map(name => `<button onclick="state.canvasWidgets.push({id:Date.now(),type:'${name.toUpperCase()}',label:'${name}',sub:'Tap Edit Props to customize',h:64});render()" class="shrink-0 w-16 h-12 rounded-xl bg-[#12161D] border border-[#222A36] flex flex-col items-center justify-center text-[9.5px] font-bold hover:border-[#00FF87]">
+              <span style="color:${a.hex}">✦</span><span class="truncate max-w-[56px]">${name}</span>
+            </button>`).join('')}
+          </div>
+        </div>`;
+
+      if (s === 'props') return `
+        ${topBar('Widget Property Editor', 'Banner Card • 320×148dp', 'Done', "go('canvas')")}
+        <div class="p-4 space-y-2.5 text-xs">
+          <button class="w-full py-2.5 rounded-xl font-bold" style="background:${a.hex};color:${a.dark}">🖼 Pick Image from Gallery</button>
+          <div><label class="text-[10.5px] text-[#8E99A8] font-bold">TITLE</label><input value="Featured Launch" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#0B0E13] border border-[#222A36]" /></div>
+          <div><label class="text-[10.5px] text-[#8E99A8] font-bold">SUBTITLE</label><input value="Tap to customize image & action" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#0B0E13] border border-[#222A36]" /></div>
+          <div class="grid grid-cols-3 gap-2">
+            <div><label class="text-[10px] text-[#8E99A8]">W (dp)</label><input value="320" class="w-full mt-0.5 px-2 py-1.5 rounded-lg bg-[#0B0E13] border border-[#222A36]" /></div>
+            <div><label class="text-[10px] text-[#8E99A8]">H (dp)</label><input value="148" class="w-full mt-0.5 px-2 py-1.5 rounded-lg bg-[#0B0E13] border border-[#222A36]" /></div>
+            <div><label class="text-[10px] text-[#8E99A8]">Radius</label><input value="16" class="w-full mt-0.5 px-2 py-1.5 rounded-lg bg-[#0B0E13] border border-[#222A36]" /></div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-[#12161D] border border-[#222A36]">
+            <div class="font-bold">Click Action</div>
+            <div class="text-[11px] mt-0.5" style="color:${a.hex}">OPEN_ACTIVITY → ProfileActivity</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button class="py-2 rounded-xl bg-[#171C25] border border-[#2C3646] font-bold">Duplicate</button>
+            <button class="py-2 rounded-xl bg-[#2A1215] border border-[#FF525255] text-[#FF5252] font-bold">Delete</button>
+          </div>
+        </div>`;
+
+      if (s === 'assets') return `
+        ${topBar('Asset Manager', state.appName, '', '')}
+        <div class="p-3 space-y-3">
+          <div class="flex gap-1 overflow-x-auto phone-scroll">${['Images','Icons','Fonts','BGs','APIs','Perms'].map(t=>`<button onclick="state.assetTab='${t}';render()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap" style="${state.assetTab===t?`background:${a.hex};color:${a.dark}`:'background:#12161D;color:#9AA5B4'}">${t}</button>`).join('')}</div>
+          <button class="w-full py-2.5 rounded-xl text-xs font-bold" style="background:${a.hex};color:${a.dark}">+ Import ${state.assetTab}</button>
+          <div class="p-3 rounded-2xl bg-[#12161D] border border-[#222A36] text-xs">
+            <div class="font-bold">hero_banner.png</div>
+            <div class="text-[11px] text-[#9AA5B4]">IMAGE • 412.6 KB • Ready for APK</div>
+          </div>
+        </div>`;
+
+      if (s === 'libs') return `
+        ${topBar('Library Manager', 'AAR, JAR, SO & Maven', '+ Add', '')}
+        <div class="p-4 space-y-2.5 text-xs">
+          <div class="text-[11px] text-[#FFD740]">Untrusted third-party libraries are validated for ABI & compatibility before build.</div>
+          <button class="w-full py-2.5 rounded-xl font-bold" style="background:${a.hex};color:${a.dark}">Upload AAR / JAR / SO</button>
+          <div class="p-3 rounded-2xl bg-[#12161D] border border-[#222A36] flex items-center justify-between">
+            <div><div class="font-bold">okhttp [MAVEN • 4.12.0]</div><div class="text-[10.5px]" style="color:${a.hex}">ABI: universal • Validated</div></div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" style="background:${a.soft};color:${a.hex}">ON</span>
+          </div>
+        </div>`;
+
+      if (s === 'preview') return `
+        ${topBar('Live Preview', state.appName + ' • Interactive', 'Build', "go('build')")}
+        <div class="p-4 flex-1 flex flex-col gap-3 justify-between">
+          <div class="space-y-3">
+            <div class="text-xl font-black">Discover</div>
+            <div class="p-4 rounded-2xl border" style="background:linear-gradient(135deg,#0E291C,#0B1115);border-color:${a.hex}55">
+              <div class="text-[10px] font-bold" style="color:${a.hex}">FEATURED</div>
+              <div class="text-lg font-bold">Neon Collection</div>
+              <div class="text-xs text-[#9AA5B4]">Live preview reflects actual project JSON</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="p-3 rounded-2xl bg-[#12161D] border border-[#222A36]"><div class="text-sm font-bold">Analytics</div><div class="text-[11px]" style="color:${a.hex}">+24% growth</div></div>
+              <div class="p-3 rounded-2xl bg-[#12161D] border border-[#222A36]"><div class="text-sm font-bold">Screens</div><div class="text-[11px] text-[#00E5FF]">6 active</div></div>
+            </div>
+            <button onclick="go('build')" class="w-full py-3 rounded-xl text-xs font-bold" style="background:linear-gradient(90deg,${a.hex},#00E5FF);color:#04140B">Generate APK Now</button>
+          </div>
+          <div class="p-3 rounded-2xl bg-[#12151B] border border-[#28303D] flex justify-around text-[10.5px] font-bold">
+            <span style="color:${a.hex}">Home</span><span class="text-[#8E99A8]">Explore</span><span class="text-[#8E99A8]">Saved</span><span class="text-[#8E99A8]">Profile</span>
+          </div>
+        </div>`;
+
+      if (s === 'build') return `
+        ${topBar('Build APK', state.appName + ' • v' + state.version, 'Diag', "go('diag')")}
+        <div class="p-3 space-y-2.5 flex-1 flex flex-col">
+          <div class="p-3 rounded-2xl border" style="background:${a.soft};border-color:${a.hex}66">
+            <div class="text-sm font-bold">9. APK Verification</div>
+            <div class="text-[11px] text-[#9AA5B4]">9-stage pipeline • real compiler logs</div>
+            <div class="h-2 rounded-full bg-[#090D12] mt-2 overflow-hidden"><div class="h-full w-full" style="background:${a.hex}"></div></div>
+          </div>
+          <div class="flex-1 rounded-2xl bg-[#030507] border border-[#222A36] p-3 font-mono text-[10px] leading-relaxed overflow-y-auto phone-scroll text-[#C9D3E0]">
+            <div>[1. Project Validation] ✓ ${state.pkg}</div>
+            <div>[2. Activity Generation] ✓ 6 Java classes</div>
+            <div>[3. Widget Generation] ✓ XML layouts ready</div>
+            <div>[4. Resource Compilation] ✓ aapt2 compile/link</div>
+            <div>[5. Dependency Resolution] ✓ toolchain verified</div>
+            <div>[6. Java Compilation] ✓ ecj 3.37.0</div>
+            <div>[7. APK Packaging] ✓ d8 -> classes.dex</div>
+            <div>[8. APK Signing] ✓ apksigner v1/v2</div>
+            <div style="color:${a.hex}">[9. APK Verification] ✓ Signed & Verified!</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="go('success')" class="py-2.5 rounded-xl text-xs font-bold" style="background:${a.hex};color:${a.dark}">View APK Success</button>
+            <button class="py-2.5 rounded-xl text-xs font-bold bg-[#171C25] border border-[#2C3646]">Copy Logs</button>
+          </div>
+        </div>`;
+
+      if (s === 'success') return `
+        ${topBar('APK Ready', 'Signed & verified', '', '')}
+        <div class="p-5 flex-1 flex flex-col items-center justify-center text-center gap-3">
+          <div class="w-20 h-20 rounded-3xl flex items-center justify-center font-black text-3xl border-2 neon-glow" style="background:#0C2418;border-color:${a.hex};color:${a.hex}">✓</div>
+          <div class="text-2xl font-black" style="color:${a.hex}">Build Verified!</div>
+          <div class="text-base font-bold">${state.appName}</div>
+          <div class="text-xs text-[#9AA5B4]">${state.pkg} • v${state.version}</div>
+          <div class="w-full p-3 rounded-2xl border text-left text-xs space-y-1" style="background:${a.soft};border-color:${a.hex}55">
+            <div><strong>Status:</strong> Verified via apksigner</div>
+            <div><strong>Toolchain:</strong> Bundled in assets/toolchain/</div>
+            <div><strong>Export:</strong> Source ZIP + GitHub Actions CI</div>
+          </div>
+          <button class="w-full py-3 rounded-xl text-sm font-bold" style="background:${a.hex};color:${a.dark}">Install APK</button>
+          <button class="w-full py-2.5 rounded-xl text-xs font-bold bg-[#171C25] border border-[#2C3646]">Share APK / Source ZIP</button>
+        </div>`;
+
+      return `
+        ${topBar('Diagnostics', 'Schema, safety & toolchain', 'Copy', '')}
+        <div class="p-3 space-y-2 text-xs">
+          ${[
+            ['Package Name', state.pkg, 'PASS'],
+            ['Start Activity', 'SplashActivity (Splash)', 'PASS'],
+            ['Navigation Targets', 'All button links valid', 'PASS'],
+            ['Backend Security', 'No private/service_role keys embedded', 'PASS'],
+            ['JVM Toolchain Jars', 'android.jar, ecj.jar, d8.jar, apksigner.jar', 'PASS'],
+            ['Native aapt2/zipalign', 'x86_64 bundled; ARM64 phones use CI workflow', 'WARN'],
+          ].map(([t,d,st])=>`<div class="p-3 rounded-2xl bg-[#12161D] border border-[#222A36]">
+            <div class="flex justify-between items-center"><strong>${t}</strong><span class="px-2 py-0.5 rounded text-[10px] font-bold" style="background:${st==='PASS'?a.soft:'#2B2410'};color:${st==='PASS'?a.hex:'#FFD740'}">${st}</span></div>
+            <div class="text-[11px] text-[#9AA5B4] mt-0.5">${d}</div>
+          </div>`).join('')}
+        </div>`;
+    }
+
+    function render() {
+      renderNav();
+      document.getElementById('phone-body').innerHTML = renderScreen();
+      document.getElementById('accent-toggle').textContent = 'Accent: ' + A().name;
+    }
+
+    document.getElementById('accent-toggle').addEventListener('click', () => {
+      accentIdx = (accentIdx + 1) % ACCENTS.length;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+name: Build ZX Designer V2 APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK Platform 34 & Build Tools 34.0.0
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set up Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
+      - name: Verify Embedded Offline Toolchain
+        run: |
+          chmod +x app/src/main/assets/toolchain/bin/x86_64/aapt2
+          chmod +x app/src/main/assets/toolchain/bin/x86_64/zipalign
+          chmod +x app/src/main/assets/toolchain/template/zx_build.sh
+          ls -lh app/src/main/assets/toolchain/lib/
+          ls -lh app/src/main/assets/toolchain/bin/x86_64/
+          ls -lh app/src/main/assets/toolchain/bin/lib64/
+          cat app/src/main/assets/toolchain/toolchain.json
+
+      - name: Smoke Test Offline Toolchain APK Build
+        run: |
+          rm -rf /tmp/zx_ci_smoke && mkdir -p /tmp/zx_ci_smoke/app/src/main/java/com/zx/smoke /tmp/zx_ci_smoke/app/src/main/res/layout /tmp/zx_ci_smoke/app/src/main/res/values
+          cat > /tmp/zx_ci_smoke/app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.zx.smoke" android:versionCode="1" android:versionName="1.0">
+            <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34" />
+            <application android:label="@string/app_name">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          echo '<resources><string name="app_name">Smoke</string></resources>' > /tmp/zx_ci_smoke/app/src/main/res/values/strings.xml
+          cat > /tmp/zx_ci_smoke/app/src/main/java/com/zx/smoke/MainActivity.java <<'EOF'
+          package com.zx.smoke;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.widget.TextView;
+          public class MainActivity extends Activity {
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              TextView tv = new TextView(this);
+              tv.setText("ZX Offline Toolchain OK");
+              setContentView(tv);
+            }
+          }
+          EOF
+          bash app/src/main/assets/toolchain/template/zx_build.sh /tmp/zx_ci_smoke app/src/main/assets/toolchain
+
+      - name: Build ZX Designer Debug APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK Signature
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk ZXDesigner-v2-debug.apk
+          $ANDROID_HOME/build-tools/34.0.0/apksigner verify --verbose ZXDesigner-v2-debug.apk
+          ls -lh ZXDesigner-v2-debug.apk
+
+      - name: Upload ZXDesigner-v2-debug.apk Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZXDesigner-v2-debug-apk
+          path: ZXDesigner-v2-debug.apk
+          retention-days: 30

@@ -1,0 +1,110 @@
+package com.zxdesigner.ui;
+
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+
+import com.zxdesigner.R;
+import com.zxdesigner.ZxApplication;
+import com.zxdesigner.util.ColorUtil;
+import com.zxdesigner.util.UiKit;
+
+/**
+ * Screen 2 — Welcome Screen with Login, Create Account, and Continue as Guest flows.
+ */
+public class WelcomeActivity extends BaseZxActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundColor(UiKit.BG);
+
+        View topGlow = new View(this);
+        topGlow.setBackgroundResource(R.drawable.bg_neon_glow);
+        FrameLayout.LayoutParams gLp = new FrameLayout.LayoutParams(
+                ColorUtil.dp(this, 360), ColorUtil.dp(this, 360), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        gLp.topMargin = -ColorUtil.dp(this, 100);
+        frame.addView(topGlow, gLp);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER_HORIZONTAL);
+        int pad = ColorUtil.dp(this, 24);
+        content.setPadding(pad, ColorUtil.dp(this, 64), pad, ColorUtil.dp(this, 36));
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_zx_launcher);
+        content.addView(logo, new LinearLayout.LayoutParams(ColorUtil.dp(this, 88), ColorUtil.dp(this, 88)));
+
+        TextView title = new TextView(this);
+        title.setText("Welcome to\nZX Designer");
+        title.setGravity(Gravity.CENTER);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(30f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, ColorUtil.dp(this, 24), 0, ColorUtil.dp(this, 10));
+        content.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("Create stunning apps without coding.\nVisual canvas, themes, backends & APK builds.");
+        sub.setGravity(Gravity.CENTER);
+        sub.setTextColor(UiKit.TEXT_SECONDARY);
+        sub.setTextSize(14.5f);
+        sub.setLineSpacing(ColorUtil.dp(this, 4), 1f);
+        content.addView(sub);
+
+        View spacer = new View(this);
+        content.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
+
+        // 1. Login
+        content.addView(UiKit.primaryButton(this, "Login", v -> {
+            Intent i = new Intent(this, AuthActivity.class);
+            i.putExtra("mode", "login");
+            startActivity(i);
+        }));
+
+        // 2. Create Account
+        content.addView(UiKit.secondaryButton(this, "Create Account", v -> {
+            Intent i = new Intent(this, AuthActivity.class);
+            i.putExtra("mode", "register");
+            startActivity(i);
+        }));
+
+        // 3. Continue as Guest
+        TextView guest = new TextView(this);
+        guest.setText("Continue as Guest  →");
+        guest.setTextColor(UiKit.NEON);
+        guest.setTextSize(14f);
+        guest.setTypeface(Typeface.DEFAULT_BOLD);
+        guest.setGravity(Gravity.CENTER);
+        guest.setPadding(0, ColorUtil.dp(this, 14), 0, ColorUtil.dp(this, 6));
+        guest.setOnClickListener(v -> {
+            ZxApplication.get().auth().continueAsGuest();
+            startActivity(new Intent(this, HomeActivity.class));
+            finish();
+        });
+        content.addView(guest);
+
+        TextView offlineNote = new TextView(this);
+        offlineNote.setText("Offline-first • No cloud account required for local projects");
+        offlineNote.setTextColor(UiKit.TEXT_MUTED);
+        offlineNote.setTextSize(11.5f);
+        offlineNote.setGravity(Gravity.CENTER);
+        offlineNote.setPadding(0, ColorUtil.dp(this, 12), 0, 0);
+        content.addView(offlineNote);
+
+        frame.addView(content, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(frame);
+    }
+}

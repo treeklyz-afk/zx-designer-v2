@@ -1,0 +1,81 @@
+{
+  "bundleVersion": "2.0.0",
+  "compileSdk": 34,
+  "minSdk": 24,
+  "targetSdk": 34,
+  "notes": "JVM jars (android.jar, ecj.jar, d8.jar, apksigner.jar, core-lambda-stubs.jar) are architecture-independent. Native binaries (aapt2, zipalign, libc++.so) are Linux x86_64 glibc builds; on arm64-v8a Android phones use a compatible arm64 aapt2 binary or GitHub Actions cloud build.",
+  "tools": [
+    {
+      "path": "toolchain/lib/android.jar",
+      "name": "Android Platform Stub Jar (API 34)",
+      "version": "34",
+      "abi": "any-jvm",
+      "role": "platform",
+      "sizeBytes": 26361808,
+      "sha256": "6cea1df3efb77103ac3e2beb9bf4718964b0e0869ab16d39d29d5cbae1c147ad"
+    },
+    {
+      "path": "toolchain/lib/ecj.jar",
+      "name": "Eclipse Compiler for Java (ECJ)",
+      "version": "3.37.0",
+      "abi": "any-jvm",
+      "role": "javac",
+      "sizeBytes": 3257207,
+      "sha256": "cde026ff966b48b5e5f148b6f041ceff3cf4f85cf75155f4ec0f40e4ee14b545"
+    },
+    {
+      "path": "toolchain/lib/d8.jar",
+      "name": "Android D8 DEX Compiler",
+      "version": "34.0.0",
+      "abi": "any-jvm",
+      "role": "dex",
+      "sizeBytes": 14929869,
+      "sha256": "d43c8a94c9b1f1da1a7cc49c32b81e8cee1708b37ee8b530a81a0688222b42c0"
+    },
+    {
+      "path": "toolchain/lib/apksigner.jar",
+      "name": "Android APK Signer",
+      "version": "34.0.0",
+      "abi": "any-jvm",
+      "role": "signer",
+      "sizeBytes": 1034092,
+      "sha256": "eefdd6aed9db9fb849e4c98a50d8741e19d1b674ba6547220bcb9c3ed152123a"
+    },
+    {
+      "path": "toolchain/lib/core-lambda-stubs.jar",
+      "name": "Core Lambda Stubs",
+      "version": "34.0.0",
+      "abi": "any-jvm",
+      "role": "stubs",
+      "sizeBytes": 15149,
+      "sha256": "f0404cf634498aec268ad9a3967b5ae8f0005280de0504e264a2a65b8f19745e"
+    },
+    {
+      "path": "toolchain/bin/x86_64/aapt2",
+      "name": "Android Asset Packaging Tool 2",
+      "version": "34.0.0",
+      "abi": "x86_64-linux-glibc",
+      "role": "aapt2",
+      "sizeBytes": 6076216,
+      "sha256": "760aa057e89e3940c3e944e6bec61eda864ade42fd9c0a3113735e329657705f"
+    },
+    {
+      "path": "toolchain/bin/x86_64/zipalign",
+      "name": "Android Zipalign Utility",
+      "version": "34.0.0",
+      "abi": "x86_64-linux-glibc",
+      "role": "zipalign",
+      "sizeBytes": 267320,
+      "sha256": "f3d6af57b3fed5759de2b6dd9c8cc8ecd16d4b35a2c363d7250a7bb0cd97a089"
+    },
+    {
+      "path": "toolchain/bin/lib64/libc++.so",
+      "name": "C++ Runtime for zipalign",
+      "version": "34.0.0",
+      "abi": "x86_64-linux-glibc",
+      "role": "runtime",
+      "sizeBytes": 1058992,
+      "sha256": "2942f62ca6c514aa645a145580872218eac71e859a7b39f38051fc69b99032d8"
+    }
+  ]
+}
