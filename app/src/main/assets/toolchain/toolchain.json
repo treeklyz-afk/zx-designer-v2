@@ -1,9 +1,9 @@
 {
-  "bundleVersion": "2.3.0",
+  "bundleVersion": "2.3.1-beta",
   "compileSdk": 34,
   "minSdk": 24,
   "targetSdk": 34,
-  "notes": "Shell-free on-device build ready! Uses nativeLibraryDir/libaapt2.so & libzipalign.so + in-process DexClassLoader ECJ/D8 + pure Java Zip + official Google apksig signer.",
+  "notes": "Android 14+ DCL fixed (read-only dex/ecj-dex.jar & d8-dex.jar). Includes pre-bundled offline deps (OkHttp, Okio, Gson, Kotlin stdlib, Annotation, Firebase Auth/RTDB, Material 3).",
   "tools": [
     {
       "path": "toolchain/lib/android.jar",
@@ -52,7 +52,7 @@
     },
     {
       "path": "toolchain/dex/ecj-dex.jar",
-      "name": "In-Process ECJ Compiler (Android DEX)",
+      "name": "In-Process ECJ Compiler (Read-Only DEX)",
       "version": "3.37.0",
       "abi": "android-art",
       "role": "javac-dex",
@@ -61,7 +61,7 @@
     },
     {
       "path": "toolchain/dex/d8-dex.jar",
-      "name": "In-Process D8 Compiler (Android DEX)",
+      "name": "In-Process D8 Compiler (Read-Only DEX)",
       "version": "34.0.0",
       "abi": "android-art",
       "role": "d8-dex",
@@ -112,6 +112,78 @@
       "role": "runtime",
       "sizeBytes": 1058992,
       "sha256": "2942f62ca6c514aa645a145580872218eac71e859a7b39f38051fc69b99032d8"
+    },
+    {
+      "path": "toolchain/deps/okhttp-4.12.0.jar",
+      "name": "OkHttp HTTP Client",
+      "version": "4.12.0",
+      "abi": "any-jvm",
+      "role": "dep",
+      "sizeBytes": 789531,
+      "sha256": "b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0"
+    },
+    {
+      "path": "toolchain/deps/okio-jvm-3.6.0.jar",
+      "name": "Okio I/O Library",
+      "version": "3.6.0",
+      "abi": "any-jvm",
+      "role": "dep",
+      "sizeBytes": 359580,
+      "sha256": "67543f0736fc422ae927ed0e504b98bc5e269fda0d3500579337cb713da28412"
+    },
+    {
+      "path": "toolchain/deps/gson-2.11.0.jar",
+      "name": "Gson JSON Library",
+      "version": "2.11.0",
+      "abi": "any-jvm",
+      "role": "dep",
+      "sizeBytes": 298435,
+      "sha256": "57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b"
+    },
+    {
+      "path": "toolchain/deps/kotlin-stdlib-1.9.22.jar",
+      "name": "Kotlin Standard Library",
+      "version": "1.9.22",
+      "abi": "any-jvm",
+      "role": "dep",
+      "sizeBytes": 1718956,
+      "sha256": "6abe146c27864138b874ccccfe5f534e3eb923c99a1b7b5d45494ee5694f3e0a"
+    },
+    {
+      "path": "toolchain/deps/annotation-jvm-1.8.0.jar",
+      "name": "AndroidX Annotations",
+      "version": "1.8.0",
+      "abi": "any-jvm",
+      "role": "dep",
+      "sizeBytes": 56126,
+      "sha256": "9aab326d9492800991854360ac248f493ce7f7c3183519309b78ace9e240f6f6"
+    },
+    {
+      "path": "toolchain/deps/firebase-auth-23.1.0.aar",
+      "name": "Firebase Auth AAR",
+      "version": "23.1.0",
+      "abi": "android-aar",
+      "role": "dep",
+      "sizeBytes": 1267576,
+      "sha256": "62a99be2af03c48602d0b06d7b222e5241ea165bbc4406633a80fa459b8a2fbb"
+    },
+    {
+      "path": "toolchain/deps/firebase-database-21.0.0.aar",
+      "name": "Firebase Realtime DB AAR",
+      "version": "21.0.0",
+      "abi": "android-aar",
+      "role": "dep",
+      "sizeBytes": 542522,
+      "sha256": "640e07673cce465be83bbab8dfd7625a3973328affa6565ca4d9233f15b068a7"
+    },
+    {
+      "path": "toolchain/deps/material-1.12.0.aar",
+      "name": "Material 3 Components AAR",
+      "version": "1.12.0",
+      "abi": "android-aar",
+      "role": "dep",
+      "sizeBytes": 2323473,
+      "sha256": "4a672941b626b9ab91ae893ed22598ea53ad69125c858c0a59fa9b90daa5cb08"
     }
   ]
 }

@@ -142,15 +142,23 @@ public class ToolchainManager {
                 out.getParentFile().mkdirs();
             }
             if (!out.exists() || out.length() != t.sizeBytes) {
+                if (out.exists()) {
+                    out.setWritable(true, true);
+                }
                 try (InputStream in = context.getAssets().open(t.path);
                      FileOutputStream fos = new FileOutputStream(out)) {
                     byte[] buf = new byte[16384];
                     int n;
                     while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
                 }
-                if (rel.startsWith("bin/")) {
-                    out.setExecutable(true);
-                }
+            }
+            if (rel.startsWith("bin/")) {
+                out.setExecutable(true, false);
+            } else if (rel.startsWith("dex/") || rel.startsWith("lib/") || rel.startsWith("deps/")) {
+                // CRITICAL for Android 14+ (API 34+): DexClassLoader throws
+                // SecurityException if dex/jar file is writable!
+                out.setReadOnly();
+                try { android.system.Os.chmod(out.getAbsolutePath(), 0444); } catch (Throwable ignored) {}
             }
             extracted.add(out.getAbsolutePath());
             if (cb != null) cb.onToolExtracted(t.name, t.version);

@@ -171,8 +171,8 @@ public class ApkBuilder {
             long duration = System.currentTimeMillis() - start;
             log(listener, fullLog, "✓ APK VERIFIED: " + apkOut.getName() + " (" + (apkOut.length() / 1024) + " KB) in " + (duration / 1000.0) + "s", false, false);
             listener.onSuccess(apkOut, zipOut, duration, "Verified v1/v2/v3 signed APK ready to install.");
-        } catch (Exception e) {
-            fail(listener, fullLog, start, e.getClass().getSimpleName() + ": " + e.getMessage(), "ApkBuilder.java", 0);
+        } catch (Throwable e) {
+            fail(listener, fullLog, start, e.getClass().getSimpleName() + ": " + e.getMessage(), "LocalApkCompiler.java", 0);
         }
     }
 

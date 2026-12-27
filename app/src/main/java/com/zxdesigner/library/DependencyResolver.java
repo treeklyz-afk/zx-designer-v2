@@ -87,15 +87,15 @@ public final class DependencyResolver {
 
         if (hasApi || hasSb) {
             addIfMissing(project, map, new Suggestion("com.squareup.okhttp3:okhttp:4.12.0",
-                    "OkHttp HTTP Client", "Needed for REST API / Supabase requests", true));
+                    "OkHttp HTTP Client", "Bundled Offline ✓ — no download needed", true));
             addIfMissing(project, map, new Suggestion("com.google.code.gson:gson:2.11.0",
-                    "Gson JSON Parser", "Recommended for parsing API JSON responses", true));
+                    "Gson JSON Parser", "Bundled Offline ✓ — no download needed", true));
         }
         if (hasFb) {
             addIfMissing(project, map, new Suggestion("com.google.firebase:firebase-auth:23.1.0",
-                    "Firebase Auth", "Used by Firebase Login widgets/backend", false));
+                    "Firebase Auth", "Bundled Offline AAR ✓ — no download needed", false));
             addIfMissing(project, map, new Suggestion("com.google.firebase:firebase-database:21.0.0",
-                    "Firebase Realtime DB", "Used by Firebase Data widgets & push blocks", false));
+                    "Firebase Realtime DB", "Bundled Offline AAR ✓ — no download needed", false));
         }
         if (hasImg) {
             addIfMissing(project, map, new Suggestion("com.github.bumptech.glide:glide:4.16.0",

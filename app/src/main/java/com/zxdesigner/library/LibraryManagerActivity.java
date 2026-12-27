@@ -73,6 +73,24 @@ public class LibraryManagerActivity extends BaseZxActivity {
         int ph = Responsive.padH(this);
         body.setPadding(ph, ColorUtil.dp(this, 14), ph, ColorUtil.dp(this, 24));
 
+        body.addView(UiKit.sectionLabel(this, "Pre-Bundled Offline Libraries (Ready)"));
+        LinearLayout bundledCard = UiKit.makeCard(this, true);
+        bundledCard.addView(UiKit.label(this, "Included inside app — no download needed!", 13.5f, UiKit.NEON, true));
+        TextView bundledList = UiKit.label(this,
+                "✓ OkHttp 4.12.0 + Okio 3.6.0\n"
+                        + "✓ Gson 2.11.0\n"
+                        + "✓ Kotlin stdlib 1.9.22\n"
+                        + "✓ AndroidX Annotation 1.8.0\n"
+                        + "✓ Firebase Auth 23.1.0 AAR\n"
+                        + "✓ Firebase Realtime DB 21.0.0 AAR\n"
+                        + "✓ Material 3 Components 1.12.0 AAR\n"
+                        + "✓ zx-widgets-1000.aar (1,056 widgets)\n"
+                        + "✓ zx-templates.jar (14 templates)",
+                12f, UiKit.TEXT_PRIMARY, false);
+        bundledList.setPadding(0, ColorUtil.dp(this, 6), 0, 0);
+        bundledCard.addView(bundledList);
+        body.addView(bundledCard);
+
         body.addView(UiKit.sectionLabel(this, "Recommended / Missing Dependencies"));
         missingArea = new LinearLayout(this);
         missingArea.setOrientation(LinearLayout.VERTICAL);
