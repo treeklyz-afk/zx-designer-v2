@@ -118,6 +118,24 @@ public final class ProjectCodeGenerator {
                     "plugins { id 'com.android.application' version '8.5.2' apply false }\n");
             writeText(new File(appDir, "build.gradle"), buildAppGradle(pkg, project));
 
+            // 6b. Copy project-local libraries (libs/*.jar|*.aar downloaded via Library Manager)
+            // into the generated project so both on-device and Gradle builds can use them.
+            try {
+                File srcLibsDir = new File(ctx.getFilesDir(), "projects/" + project.id + "/libs");
+                if (ctx != null && srcLibsDir.exists()) {
+                    File dstLibsDir = new File(appDir, "libs");
+                    dstLibsDir.mkdirs();
+                    File[] libFiles = srcLibsDir.listFiles();
+                    if (libFiles != null) {
+                        for (File lf : libFiles) {
+                            if (lf.isFile() && (lf.getName().toLowerCase().endsWith(".jar") || lf.getName().toLowerCase().endsWith(".aar"))) {
+                                copyFile(lf, new File(dstLibsDir, lf.getName()));
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+
             // 7. Copy CI workflow & portable build script from assets/toolchain if available
             if (ctx != null) {
                 copyAssetIfExists(ctx, "toolchain/ci/build-apk.yml", new File(wfDir, "build-apk.yml"));
@@ -170,6 +188,15 @@ public final class ProjectCodeGenerator {
                 }
                 zos.closeEntry();
             }
+        }
+    }
+
+    private static void copyFile(File src, File dst) throws Exception {
+        try (FileInputStream in = new FileInputStream(src);
+             FileOutputStream out = new FileOutputStream(dst)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
         }
     }
 
@@ -280,7 +307,17 @@ public final class ProjectCodeGenerator {
         sb.append("import android.widget.LinearLayout;\n");
         sb.append("import android.widget.Switch;\n");
         sb.append("import android.widget.TextView;\n");
-        sb.append("import android.widget.Toast;\n\n");
+        sb.append("import android.widget.Toast;\n");
+        sb.append("import android.widget.CheckBox;\n");
+        sb.append("import android.widget.ImageView;\n");
+        sb.append("import android.widget.ProgressBar;\n");
+        sb.append("import android.widget.RadioButton;\n");
+        sb.append("import android.widget.RatingBar;\n");
+        sb.append("import android.widget.SeekBar;\n");
+        sb.append("import android.text.InputType;\n");
+        sb.append("import android.view.ViewGroup;\n");
+        sb.append("import android.graphics.BitmapFactory;\n");
+        sb.append("import java.io.File;\n\n");
         sb.append("public class ").append(cls).append(" extends Activity {\n");
         sb.append("    @Override\n");
         sb.append("    protected void onCreate(Bundle savedInstanceState) {\n");
@@ -298,7 +335,8 @@ public final class ProjectCodeGenerator {
         for (int i = 0; i < act.widgets.size(); i++) {
             ZxWidgetSpec w = act.widgets.get(i);
             String var = "w" + i;
-            if ("BUTTON".equals(w.type) || "GRADIENT_BUTTON".equals(w.type) || "ANIMATED_BUTTON".equals(w.type) || "FLOATING_BUTTON".equals(w.type)) {
+            String wtype = w.type != null ? w.type : "TEXT";
+            if ("BUTTON".equals(wtype) || "GRADIENT_BUTTON".equals(wtype) || "ANIMATED_BUTTON".equals(wtype) || "FLOATING_BUTTON".equals(wtype)) {
                 String txt = escapeJava(w.prop("text", w.label));
                 String bgCol = safeHex(w.prop("bgColor", w.prop("gradientStart", theme.primaryColor)), "#00FF87");
                 String tc = safeHex(w.prop("textColor", "#04120A"), "#04120A");
@@ -314,12 +352,16 @@ public final class ProjectCodeGenerator {
                 sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10 * d), 0, 0);\n");
                 appendActionJava(sb, var, w.action, project);
                 sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp);\n\n");
-            } else if ("INPUT".equals(w.type)) {
+            } else if ("INPUT".equals(wtype)) {
                 String hint = escapeJava(w.prop("hint", "Enter text"));
                 sb.append("        EditText ").append(var).append(" = new EditText(this);\n");
                 sb.append("        ").append(var).append(".setHint(\"").append(hint).append("\");\n");
                 sb.append("        ").append(var).append(".setTextColor(Color.WHITE);\n");
                 sb.append("        ").append(var).append(".setHintTextColor(Color.parseColor(\"#808B9A\"));\n");
+                String it = w.prop("inputType", "TEXT");
+                if ("PASSWORD".equalsIgnoreCase(it)) sb.append("        ").append(var).append(".setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);\n");
+                else if ("EMAIL".equalsIgnoreCase(it)) sb.append("        ").append(var).append(".setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);\n");
+                else if ("NUMBER".equalsIgnoreCase(it)) sb.append("        ").append(var).append(".setInputType(InputType.TYPE_CLASS_NUMBER);\n");
                 sb.append("        ").append(var).append(".setPadding((int)(14*d), (int)(12*d), (int)(14*d), (int)(12*d));\n");
                 sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
                 sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"#13171E\"));\n");
@@ -329,14 +371,71 @@ public final class ProjectCodeGenerator {
                 sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
                 sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10 * d), 0, 0);\n");
                 sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp);\n\n");
-            } else if ("SWITCH".equals(w.type)) {
+            } else if ("SWITCH".equals(wtype)) {
                 sb.append("        Switch ").append(var).append(" = new Switch(this);\n");
                 sb.append("        ").append(var).append(".setText(\"").append(escapeJava(w.prop("text", w.label))).append("\");\n");
                 sb.append("        ").append(var).append(".setTextColor(Color.WHITE);\n");
                 sb.append("        ").append(var).append(".setChecked(").append("true".equalsIgnoreCase(w.prop("checked", "true"))).append(");\n");
                 sb.append("        ").append(var).append(".setPadding(0, (int)(10*d), 0, (int)(10*d));\n");
                 sb.append("        root.addView(").append(var).append(");\n\n");
-            } else if ("TEXT".equals(w.type)) {
+            } else if ("CHECKBOX".equals(wtype)) {
+                sb.append("        CheckBox ").append(var).append(" = new CheckBox(this);\n");
+                sb.append("        ").append(var).append(".setText(\"").append(escapeJava(w.prop("text", w.label))).append("\");\n");
+                sb.append("        ").append(var).append(".setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append(".setChecked(").append("true".equalsIgnoreCase(w.prop("checked", "false"))).append(");\n");
+                sb.append("        ").append(var).append(".setPadding(0, (int)(10*d), 0, (int)(10*d));\n");
+                appendActionJava(sb, var, w.action, project);
+                sb.append("        root.addView(").append(var).append(");\n\n");
+            } else if ("RADIO".equals(wtype)) {
+                sb.append("        RadioButton ").append(var).append(" = new RadioButton(this);\n");
+                sb.append("        ").append(var).append(".setText(\"").append(escapeJava(w.prop("text", w.label))).append("\");\n");
+                sb.append("        ").append(var).append(".setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append(".setChecked(").append("true".equalsIgnoreCase(w.prop("checked", "false"))).append(");\n");
+                sb.append("        ").append(var).append(".setPadding(0, (int)(10*d), 0, (int)(10*d));\n");
+                appendActionJava(sb, var, w.action, project);
+                sb.append("        root.addView(").append(var).append(");\n\n");
+            } else if ("PROGRESS".equals(wtype)) {
+                sb.append("        ProgressBar ").append(var).append(" = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);\n");
+                sb.append("        ").append(var).append(".setMax(100);\n");
+                sb.append("        ").append(var).append(".setProgress(").append(safeInt(w.prop("progress", "65"), 65)).append(");\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int)(8 * d));\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10 * d), 0, (int)(10 * d));\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp);\n\n");
+            } else if ("SEEKBAR".equals(wtype)) {
+                sb.append("        SeekBar ").append(var).append(" = new SeekBar(this);\n");
+                sb.append("        ").append(var).append(".setMax(100);\n");
+                sb.append("        ").append(var).append(".setProgress(").append(safeInt(w.prop("progress", "50"), 50)).append(");\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10 * d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp);\n\n");
+            } else if ("RATING".equals(wtype)) {
+                sb.append("        RatingBar ").append(var).append(" = new RatingBar(this);\n");
+                sb.append("        ").append(var).append(".setNumStars(5);\n");
+                sb.append("        ").append(var).append(".setRating(").append(safeFloat(w.prop("rating", "4"), 4)).append("f);\n");
+                sb.append("        root.addView(").append(var).append(");\n\n");
+            } else if ("IMAGE".equals(wtype) || "IMAGE_CARD".equals(wtype)) {
+                sb.append("        ImageView ").append(var).append(" = new ImageView(this);\n");
+                String imgPath = escapeJava(w.prop("imagePath", ""));
+                if (!imgPath.isEmpty()) {
+                    sb.append("        { java.io.File f = new java.io.File(\"").append(imgPath).append("\"); if (f.exists()) ").append(var).append(".setImageBitmap(android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath())); }\n");
+                } else {
+                    sb.append("        ").append(var).append(".setImageBitmap(android.graphics.BitmapFactory.decodeResource(getResources(), android.R.drawable.ic_menu_gallery));\n");
+                }
+                sb.append("        ").append(var).append(".setScaleType(ImageView.ScaleType.CENTER_CROP);\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int)(160 * d));\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10 * d), 0, 0);\n");
+                appendActionJava(sb, var, w.action, project);
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp);\n\n");
+            } else if ("ICON".equals(wtype)) {
+                sb.append("        TextView ").append(var).append(" = new TextView(this);\n");
+                sb.append("        ").append(var).append(".setText(\"").append(escapeJava(w.prop("iconName", "★"))).append("\");\n");
+                sb.append("        ").append(var).append(".setTextSize(28f);\n");
+                sb.append("        ").append(var).append(".setTextColor(Color.parseColor(\"").append(safeHex(w.prop("color", theme.primaryColor), "#00FF87")).append("\"));\n");
+                sb.append("        ").append(var).append(".setGravity(Gravity.CENTER);\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams((int)(56 * d), (int)(56 * d));\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10 * d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp);\n\n");
+            } else if ("TEXT".equals(wtype)) {
                 String txt = escapeJava(w.prop("text", w.label));
                 String tc = safeHex(w.prop("color", theme.textColor), "#FFFFFF");
                 sb.append("        TextView ").append(var).append(" = new TextView(this);\n");
@@ -348,14 +447,14 @@ public final class ProjectCodeGenerator {
                 }
                 sb.append("        ").append(var).append(".setPadding(0, (int)(8*d), 0, (int)(4*d));\n");
                 sb.append("        root.addView(").append(var).append(");\n\n");
-            } else if ("DIVIDER".equals(w.type)) {
+            } else if ("DIVIDER".equals(wtype)) {
                 sb.append("        View ").append(var).append(" = new View(this);\n");
                 sb.append("        ").append(var).append(".setBackgroundColor(Color.parseColor(\"").append(safeHex(w.prop("color", "#262B35"), "#262B35")).append("\"));\n");
                 sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int)d);\n");
                 sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, (int)(10*d));\n");
                 sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp);\n\n");
             } else {
-                // Card / Banner / Module / Image placeholder rendered cleanly
+                // All card/container/backend/layout widget types render as a styled card.
                 String title = escapeJava(w.prop("title", w.label));
                 String sub = escapeJava(w.prop("subtitle", ""));
                 String bgCol = safeHex(w.prop("bgColor", theme.cardColor), "#14181F");
@@ -368,16 +467,16 @@ public final class ProjectCodeGenerator {
                 sb.append("        ").append(var).append("Bg.setStroke((int)d, Color.parseColor(\"#28313E\"));\n");
                 sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
                 sb.append("        TextView ").append(var).append("T = new TextView(this);\n");
-                sb.append("        ").append(var).append("T.setText(\"").append(title).append("\");\n");
-                sb.append("        ").append(var).append("T.setTextColor(Color.WHITE);\n");
-                sb.append("        ").append(var).append("T.setTextSize(16f);\n");
-                sb.append("        ").append(var).append("T.setTypeface(Typeface.DEFAULT_BOLD);\n");
+                sb.append("        ").append(var).append(".setText(\"").append(title).append("\");\n");
+                sb.append("        ").append(var).append(".setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append(".setTextSize(16f);\n");
+                sb.append("        ").append(var).append(".setTypeface(Typeface.DEFAULT_BOLD);\n");
                 sb.append("        ").append(var).append(".addView(").append(var).append("T);\n");
                 if (!sub.isEmpty()) {
                     sb.append("        TextView ").append(var).append("S = new TextView(this);\n");
-                    sb.append("        ").append(var).append("S.setText(\"").append(sub).append("\");\n");
-                    sb.append("        ").append(var).append("S.setTextColor(Color.parseColor(\"#9AA4B2\"));\n");
-                    sb.append("        ").append(var).append("S.setTextSize(13f);\n");
+                    sb.append("        ").append(var).append(".setText(\"").append(sub).append("\");\n");
+                    sb.append("        ").append(var).append(".setTextColor(Color.parseColor(\"#9AA4B2\"));\n");
+                    sb.append("        ").append(var).append(".setTextSize(13f);\n");
                     sb.append("        ").append(var).append(".addView(").append(var).append("S);\n");
                 }
                 sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
@@ -502,6 +601,10 @@ public final class ProjectCodeGenerator {
         String c = hex.trim();
         if (!c.startsWith("#")) c = "#" + c;
         return c.matches("^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$") ? c : fallback;
+    }
+
+    private static int safeInt(String s, int fb) {
+        try { return Integer.parseInt(s.trim()); } catch (Exception e) { return fb; }
     }
 
     private static float safeFloat(String s, float fb) {

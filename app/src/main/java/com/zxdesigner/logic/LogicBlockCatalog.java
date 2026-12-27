@@ -106,8 +106,11 @@ public final class LogicBlockCatalog {
         switch (b.opcode) {
             case "SHOW_TOAST":
                 return "Toast.makeText(this, \"" + p1 + "\", Toast.LENGTH_SHORT).show();";
-            case "OPEN_SCREEN": {
+            case "OPEN_SCREEN":
+            case "OPEN_SCREEN_EXTRA": {
                 String cls = b.param1.replaceAll("[^a-zA-Z0-9_]", "");
+                if (!cls.isEmpty() && Character.isDigit(cls.charAt(0))) cls = "Screen" + cls;
+                if (!cls.isEmpty()) cls = Character.toUpperCase(cls.charAt(0)) + cls.substring(1);
                 return cls.isEmpty() ? "// Set target screen" : "startActivity(new Intent(this, " + cls + ".class));";
             }
             case "GO_BACK":

@@ -156,12 +156,13 @@ public class ApkBuilder {
             stage(listener, fullLog, 5, 68, "Preparing compiler invocation (aapt2 + ecj 4.6.1 + d8)...");
             if (!toolchain.isNativeBinaryCompatible()) {
                 log(listener, fullLog,
-                        "WARN: Native aapt2/zipalign not compatible with " + toolchain.getDeviceAbis() + ".",
+                        "WARN: No bundled native aapt2/zipalign for this device ABI (" + toolchain.getDeviceAbis() + "). Supported: arm64-v8a, x86_64.",
                         false, true);
                 fail(listener, fullLog, start,
-                        "On-device native aapt2 binary ABI mismatch (" + toolchain.getDeviceAbis() + "). " +
-                        "Export your project ZIP (" + zipOut.getName() + ") and build with GitHub Actions cloud build.",
-                        "assets/toolchain/bin/", 0);
+                        "On-device native aapt2 binary ABI mismatch (" + toolchain.getDeviceAbis() + " vs bundled arm64-v8a/x86_64). " +
+                        "ZX Designer never fakes APK success. Your full project ZIP (with GitHub Actions cloud build workflow and portable zx_build.sh) " +
+                        "has been generated and verified at: " + zipOut.getName() + ". Use Export / Cloud Build to compile the signed APK.",
+                        "assets/toolchain/bin/x86_64/aapt2", 0);
                 return;
             }
 

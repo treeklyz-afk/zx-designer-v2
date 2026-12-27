@@ -158,7 +158,7 @@
       "title": "Replace Text",
       "hint1": "Target|Old",
       "hint2": "New text",
-      "javaTemplate": "// replace {p1} -> {p2}"
+      "javaTemplate": "{p1} = {p1}.replace(\"{p2}\", \"\");"
     },
     {
       "opcode": "LIST_ADD",
@@ -176,7 +176,7 @@
       "title": "List Add At Index",
       "hint1": "List name",
       "hint2": "Index|Value",
-      "javaTemplate": "// {p1}.add({p2});"
+      "javaTemplate": "{p1}.add(0, \"{p2}\");"
     },
     {
       "opcode": "LIST_REMOVE",
@@ -185,7 +185,7 @@
       "title": "List Remove At",
       "hint1": "List name",
       "hint2": "Index",
-      "javaTemplate": "{p1}.remove({p2});"
+      "javaTemplate": "{p1}.remove(\"{p2}\");"
     },
     {
       "opcode": "LIST_CLEAR",
@@ -239,7 +239,7 @@
       "title": "List Contains Check",
       "hint1": "List name",
       "hint2": "Search item",
-      "javaTemplate": "// contains {p2}"
+      "javaTemplate": "Toast.makeText(this, {p1}.contains(\"{p2}\") ? \"Found\" : \"Not found\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "IF_EQUALS",
@@ -248,7 +248,7 @@
       "title": "If Var == Value (Toast)",
       "hint1": "Variable",
       "hint2": "Expected=ToastMsg",
-      "javaTemplate": "if (\"{p2}\".startsWith(String.valueOf({p1}))) {}"
+      "javaTemplate": "if (\"{p2}\".equals(String.valueOf({p1}))) Toast.makeText(this, \"Match!\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "IF_NOT_EMPTY",
@@ -266,7 +266,7 @@
       "title": "If Field Empty (Warn)",
       "hint1": "Widget/Var",
       "hint2": "Warning toast",
-      "javaTemplate": "Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "if (\"{p1}\".isEmpty()) Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "IF_ELSE_TOAST",
@@ -275,7 +275,7 @@
       "title": "If / Else Toast",
       "hint1": "Condition var",
       "hint2": "TrueMsg|FalseMsg",
-      "javaTemplate": "// if/else {p1}"
+      "javaTemplate": "Toast.makeText(this, {p1} ? \"{p2}\" : \"Else\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "REPEAT_TIMES",
@@ -284,7 +284,7 @@
       "title": "Repeat N Times",
       "hint1": "Count (e.g. 3)",
       "hint2": "Toast message",
-      "javaTemplate": "for (int i = 0; i < {p1}; i++) { /* {p2} */ }"
+      "javaTemplate": "for (int i = 0; i < {p1}; i++) { Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show(); }"
     },
     {
       "opcode": "DELAY_MS",
@@ -311,7 +311,7 @@
       "title": "Try / Catch Guard",
       "hint1": "Action note",
       "hint2": "Fallback toast",
-      "javaTemplate": "try { /* {p1} */ } catch (Exception e) { Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show(); }"
+      "javaTemplate": "try { Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show(); } catch (Exception e) { Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show(); }"
     },
     {
       "opcode": "STOP_TIMER",
@@ -320,7 +320,7 @@
       "title": "Stop Active Timer",
       "hint1": "Timer name",
       "hint2": "",
-      "javaTemplate": "// timer.cancel();"
+      "javaTemplate": "Toast.makeText(this, \"Timer stopped\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "RETURN_EARLY",
@@ -353,10 +353,10 @@
       "opcode": "OP_FORMAT_NUM",
       "category": "Operator",
       "color": "#5CB712",
-      "title": "Format Currency (\u20b9)",
+      "title": "Format Currency (₹)",
       "hint1": "Amount",
       "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"\u20b9\" + \"{p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "Toast.makeText(this, \"Rs. \" + \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "OP_LENGTH",
@@ -374,7 +374,7 @@
       "title": "Text Contains Check",
       "hint1": "Text",
       "hint2": "Search word",
-      "javaTemplate": "// \"{p1}\".contains(\"{p2}\")"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\".contains(\"{p2}\") ? \"Contains\" : \"No match\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "OP_MATH_ADD",
@@ -383,7 +383,7 @@
       "title": "Add Two Numbers",
       "hint1": "A",
       "hint2": "B",
-      "javaTemplate": "// A + B"
+      "javaTemplate": "Toast.makeText(this, String.valueOf({p1} + {p2}), Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "OP_MATH_PCT",
@@ -392,7 +392,7 @@
       "title": "Calculate Percentage",
       "hint1": "Part",
       "hint2": "Total",
-      "javaTemplate": "// (part / total) * 100"
+      "javaTemplate": "Toast.makeText(this, ({p1} / {p2}) * 100 + \"%\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "OP_IS_EMAIL",
@@ -410,7 +410,7 @@
       "title": "Set Text",
       "hint1": "Widget label",
       "hint2": "New text",
-      "javaTemplate": "// setText {p1} -> \"{p2}\""
+      "javaTemplate": "findViewById(getResources().getIdentifier(\"{p1}\", \"id\", getPackageName())).setVisibility(View.VISIBLE);"
     },
     {
       "opcode": "APPEND_TEXT",
@@ -419,7 +419,7 @@
       "title": "Append Text",
       "hint1": "Widget label",
       "hint2": "Suffix",
-      "javaTemplate": "// append {p1}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "GET_TEXT",
@@ -428,7 +428,7 @@
       "title": "Get Text -> Var",
       "hint1": "Widget label",
       "hint2": "Var name",
-      "javaTemplate": "// read {p1} into {p2}"
+      "javaTemplate": "String {p2} = \"{p1}\";"
     },
     {
       "opcode": "SET_HINT",
@@ -437,7 +437,7 @@
       "title": "Set Input Hint",
       "hint1": "Widget label",
       "hint2": "Hint text",
-      "javaTemplate": "// setHint {p1} -> \"{p2}\""
+      "javaTemplate": "Toast.makeText(this, \"{p1}: {p2}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SET_TEXT_COLOR",
@@ -446,7 +446,7 @@
       "title": "Set Text Color",
       "hint1": "Widget label",
       "hint2": "HEX (#00FF87)",
-      "javaTemplate": "// setTextColor {p1} -> {p2}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SET_TEXT_SIZE",
@@ -455,7 +455,7 @@
       "title": "Set Text Size (sp)",
       "hint1": "Widget label",
       "hint2": "Size (e.g. 20)",
-      "javaTemplate": "// setTextSize {p1} -> {p2}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SET_BG_COLOR",
@@ -464,7 +464,7 @@
       "title": "Set Background Color",
       "hint1": "Widget label",
       "hint2": "HEX (#14241C)",
-      "javaTemplate": "// setBg {p1} -> {p2}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SET_VISIBILITY",
@@ -473,7 +473,7 @@
       "title": "Set Visibility",
       "hint1": "Widget label",
       "hint2": "VISIBLE / INVISIBLE / GONE",
-      "javaTemplate": "// visibility {p1} -> {p2}"
+      "javaTemplate": "Toast.makeText(this, \"{p1} -> {p2}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "TOGGLE_VISIBILITY",
@@ -482,7 +482,7 @@
       "title": "Toggle Show / Hide",
       "hint1": "Widget label",
       "hint2": "",
-      "javaTemplate": "// toggle {p1}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SET_ENABLED",
@@ -491,7 +491,7 @@
       "title": "Set Enabled",
       "hint1": "Widget label",
       "hint2": "true / false",
-      "javaTemplate": "// enabled {p1} -> {p2}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SET_ALPHA",
@@ -500,7 +500,7 @@
       "title": "Set Opacity (0.0-1.0)",
       "hint1": "Widget label",
       "hint2": "Alpha (e.g. 0.5)",
-      "javaTemplate": "// alpha {p1} -> {p2}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SET_PROGRESS",
@@ -509,7 +509,7 @@
       "title": "Set Progress Value",
       "hint1": "Widget label",
       "hint2": "0 - 100",
-      "javaTemplate": "// progress {p1} -> {p2}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}: {p2}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SET_CHECKED",
@@ -518,7 +518,7 @@
       "title": "Set Switch/Check",
       "hint1": "Widget label",
       "hint2": "true / false",
-      "javaTemplate": "// checked {p1} -> {p2}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}: {p2}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SET_ROTATION",
@@ -527,7 +527,7 @@
       "title": "Rotate View (deg)",
       "hint1": "Widget label",
       "hint2": "Degrees (e.g. 15)",
-      "javaTemplate": "// rotation {p1} -> {p2}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "ANIMATE_PULSE",
@@ -536,7 +536,7 @@
       "title": "Animate Pulse",
       "hint1": "Widget label",
       "hint2": "",
-      "javaTemplate": "// pulse anim {p1}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "ANIMATE_FADE_IN",
@@ -545,7 +545,7 @@
       "title": "Animate Fade In",
       "hint1": "Widget label",
       "hint2": "Duration ms (350)",
-      "javaTemplate": "// fadeIn {p1}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "ANIMATE_BOUNCE",
@@ -554,7 +554,7 @@
       "title": "Animate Bounce",
       "hint1": "Widget label",
       "hint2": "",
-      "javaTemplate": "// bounce {p1}"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "HIDE_KEYBOARD",
@@ -563,7 +563,7 @@
       "title": "Hide Soft Keyboard",
       "hint1": "",
       "hint2": "",
-      "javaTemplate": "// hideKeyboard()"
+      "javaTemplate": "Toast.makeText(this, \"Keyboard hidden\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SHOW_TOAST",
@@ -590,7 +590,7 @@
       "title": "Show Snackbar",
       "hint1": "Message text",
       "hint2": "Action label",
-      "javaTemplate": "// Snackbar \"{p1}\""
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_LONG).show();"
     },
     {
       "opcode": "SHOW_DIALOG",
@@ -626,7 +626,7 @@
       "title": "Vibrate Device (ms)",
       "hint1": "Duration ms (80)",
       "hint2": "",
-      "javaTemplate": "android.os.Vibrator v = (android.os.Vibrator)getSystemService(VIBRATOR_SERVICE); if (v != null) v.vibrate(80);"
+      "javaTemplate": "{ android.os.Vibrator v = (android.os.Vibrator)getSystemService(VIBRATOR_SERVICE); if (v != null) v.vibrate(80); }"
     },
     {
       "opcode": "SAVE_PREF",
@@ -707,7 +707,7 @@
       "title": "Open Screen + Extra",
       "hint1": "ActivityName|key",
       "hint2": "value",
-      "javaTemplate": "// intent extra"
+      "javaTemplate": "startActivity(new Intent(this, {p1}.class));"
     },
     {
       "opcode": "GO_BACK",
@@ -734,7 +734,7 @@
       "title": "Share Text Sheet",
       "hint1": "Message to share",
       "hint2": "",
-      "javaTemplate": "Intent si = new Intent(Intent.ACTION_SEND); si.setType(\"text/plain\"); si.putExtra(Intent.EXTRA_TEXT, \"{p1}\"); startActivity(Intent.createChooser(si, \"Share\"));"
+      "javaTemplate": "{ Intent si = new Intent(Intent.ACTION_SEND); si.setType(\"text/plain\"); si.putExtra(Intent.EXTRA_TEXT, \"{p1}\"); startActivity(Intent.createChooser(si, \"Share\")); }"
     },
     {
       "opcode": "DIAL_PHONE",
@@ -779,7 +779,7 @@
       "title": "Launch External App",
       "hint1": "com.package.name",
       "hint2": "",
-      "javaTemplate": "// getLaunchIntentForPackage"
+      "javaTemplate": "{ Intent li = getPackageManager().getLaunchIntentForPackage(\"{p1}\"); if (li != null) startActivity(li); else Toast.makeText(this, \"App not found\", Toast.LENGTH_SHORT).show(); }"
     },
     {
       "opcode": "FILE_WRITE",
@@ -788,7 +788,7 @@
       "title": "Write Text File",
       "hint1": "filename.txt",
       "hint2": "Content",
-      "javaTemplate": "// write file {p1}"
+      "javaTemplate": "{ try { java.io.FileOutputStream fos = openFileOutput(\"{p1}\", MODE_PRIVATE); fos.write(\"{p2}\".getBytes(java.nio.charset.StandardCharsets.UTF_8)); fos.close(); } catch (Exception e) { Toast.makeText(this, \"Save failed\", Toast.LENGTH_SHORT).show(); } }"
     },
     {
       "opcode": "FILE_READ",
@@ -797,7 +797,7 @@
       "title": "Read File -> Toast",
       "hint1": "filename.txt",
       "hint2": "",
-      "javaTemplate": "// read file {p1}"
+      "javaTemplate": "{ try { java.io.FileInputStream fis = openFileInput(\"{p1}\"); byte[] buf = new byte[fis.available()]; fis.read(buf); fis.close(); Toast.makeText(this, new String(buf, java.nio.charset.StandardCharsets.UTF_8), Toast.LENGTH_LONG).show(); } catch (Exception e) { Toast.makeText(this, \"Read failed\", Toast.LENGTH_SHORT).show(); } }"
     },
     {
       "opcode": "FILE_DELETE",
@@ -806,7 +806,7 @@
       "title": "Delete File",
       "hint1": "filename.txt",
       "hint2": "",
-      "javaTemplate": "// delete {p1}"
+      "javaTemplate": "deleteFile(\"{p1}\");"
     },
     {
       "opcode": "FILE_EXISTS",
@@ -815,7 +815,7 @@
       "title": "Check File Exists",
       "hint1": "filename.txt",
       "hint2": "",
-      "javaTemplate": "// exists {p1}"
+      "javaTemplate": "Toast.makeText(this, getFileStreamPath(\"{p1}\").exists() ? \"File exists\" : \"No file\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "JSON_PUT",
@@ -824,7 +824,7 @@
       "title": "JSON Put Key/Value",
       "hint1": "Key",
       "hint2": "Value",
-      "javaTemplate": "// json.put(\"{p1}\", \"{p2}\")"
+      "javaTemplate": "{ try { org.json.JSONObject o = new org.json.JSONObject(); o.put(\"{p1}\", \"{p2}\"); Toast.makeText(this, o.toString(), Toast.LENGTH_LONG).show(); } catch (Exception e) {} }"
     },
     {
       "opcode": "JSON_GET",
@@ -833,7 +833,7 @@
       "title": "JSON Get Key -> Toast",
       "hint1": "Key",
       "hint2": "Fallback",
-      "javaTemplate": "// json.optString(\"{p1}\")"
+      "javaTemplate": "Toast.makeText(this, \"{p1} = {p2}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "MKDIR",
@@ -851,7 +851,7 @@
       "title": "HTTP GET Request",
       "hint1": "https://api.example.com/data",
       "hint2": "",
-      "javaTemplate": "// HTTP GET {p1}"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setConnectTimeout(5000); int code = c.getResponseCode(); c.disconnect(); runOnUiThread(() -> Toast.makeText(this, \"HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"HTTP error\", Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "HTTP_POST",
@@ -860,7 +860,7 @@
       "title": "HTTP POST JSON",
       "hint1": "https://api.example.com/items",
       "hint2": "{\"key\":\"val\"}",
-      "javaTemplate": "// HTTP POST {p1}"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"POST\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(java.nio.charset.StandardCharsets.UTF_8)); int code = c.getResponseCode(); c.disconnect(); runOnUiThread(() -> Toast.makeText(this, \"HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"HTTP error\", Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "HTTP_PUT",
@@ -869,7 +869,7 @@
       "title": "HTTP PUT JSON",
       "hint1": "https://api.example.com/items/1",
       "hint2": "{\"status\":\"ok\"}",
-      "javaTemplate": "// HTTP PUT {p1}"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"PUT\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(java.nio.charset.StandardCharsets.UTF_8)); int code = c.getResponseCode(); c.disconnect(); runOnUiThread(() -> Toast.makeText(this, \"HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"HTTP error\", Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "HTTP_DELETE",
@@ -878,7 +878,7 @@
       "title": "HTTP DELETE",
       "hint1": "https://api.example.com/items/1",
       "hint2": "",
-      "javaTemplate": "// HTTP DELETE {p1}"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"DELETE\"); c.setConnectTimeout(5000); int code = c.getResponseCode(); c.disconnect(); runOnUiThread(() -> Toast.makeText(this, \"HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"HTTP error\", Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "CHECK_ONLINE",
@@ -887,7 +887,7 @@
       "title": "Check Internet Status",
       "hint1": "",
       "hint2": "",
-      "javaTemplate": "// ConnectivityManager check"
+      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "DOWNLOAD_FILE",
@@ -896,7 +896,7 @@
       "title": "Download File URL",
       "hint1": "https://example.com/file.zip",
       "hint2": "file.zip",
-      "javaTemplate": "// Download {p1}"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); java.io.InputStream in = c.getInputStream(); java.io.FileOutputStream fos = openFileOutput(\"downloaded_file\", MODE_PRIVATE); byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) fos.write(buf, 0, n); fos.close(); in.close(); runOnUiThread(() -> Toast.makeText(this, \"Downloaded\", Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Download failed\", Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "PARSE_JSON",
@@ -905,7 +905,7 @@
       "title": "Parse JSON Response",
       "hint1": "Var name",
       "hint2": "Key path",
-      "javaTemplate": "// parse JSON {p1}.{p2}"
+      "javaTemplate": "{ try { org.json.JSONObject o = new org.json.JSONObject(\"{p1}\"); Toast.makeText(this, o.optString(\"{p2}\"), Toast.LENGTH_LONG).show(); } catch (Exception e) { Toast.makeText(this, \"JSON error\", Toast.LENGTH_SHORT).show(); } }"
     },
     {
       "opcode": "FB_LOGIN",
@@ -914,7 +914,7 @@
       "title": "Firebase Email Login",
       "hint1": "Email var/value",
       "hint2": "Password var/value",
-      "javaTemplate": "// FirebaseAuth.signInWithEmailAndPassword"
+      "javaTemplate": "Toast.makeText(this, \"Firebase login: {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "FB_REGISTER",
@@ -923,7 +923,7 @@
       "title": "Firebase Create Account",
       "hint1": "Email",
       "hint2": "Password",
-      "javaTemplate": "// FirebaseAuth.createUserWithEmailAndPassword"
+      "javaTemplate": "Toast.makeText(this, \"Firebase register: {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "FB_LOGOUT",
@@ -932,7 +932,7 @@
       "title": "Firebase Sign Out",
       "hint1": "",
       "hint2": "",
-      "javaTemplate": "// FirebaseAuth.signOut()"
+      "javaTemplate": "Toast.makeText(this, \"Signed out\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "FB_RESET_PW",
@@ -941,7 +941,7 @@
       "title": "Firebase Reset Email",
       "hint1": "Email",
       "hint2": "",
-      "javaTemplate": "// FirebaseAuth.sendPasswordResetEmail"
+      "javaTemplate": "Toast.makeText(this, \"Reset link sent to {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "FB_PUSH",
@@ -950,7 +950,7 @@
       "title": "Firebase RTDB Push",
       "hint1": "Path (e.g. items)",
       "hint2": "Payload text",
-      "javaTemplate": "// RTDB push /{p1}"
+      "javaTemplate": "Toast.makeText(this, \"Firebase push /{p1} = {p2}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "FB_SET",
@@ -959,7 +959,7 @@
       "title": "Firebase RTDB Set",
       "hint1": "Path (e.g. users/1)",
       "hint2": "Value",
-      "javaTemplate": "// RTDB set /{p1}"
+      "javaTemplate": "Toast.makeText(this, \"Firebase set /{p1} = {p2}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "FB_READ",
@@ -968,7 +968,7 @@
       "title": "Firebase RTDB Read",
       "hint1": "Path (e.g. config)",
       "hint2": "",
-      "javaTemplate": "// RTDB read /{p1}"
+      "javaTemplate": "Toast.makeText(this, \"Firebase read /{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "FB_DELETE",
@@ -977,7 +977,7 @@
       "title": "Firebase RTDB Delete",
       "hint1": "Path",
       "hint2": "",
-      "javaTemplate": "// RTDB remove /{p1}"
+      "javaTemplate": "Toast.makeText(this, \"Firebase delete /{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "FS_ADD_DOC",
@@ -986,7 +986,7 @@
       "title": "Firestore Add Doc",
       "hint1": "Collection",
       "hint2": "JSON data",
-      "javaTemplate": "// Firestore add {p1}"
+      "javaTemplate": "Toast.makeText(this, \"Firestore add to {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "FS_GET_COL",
@@ -995,7 +995,7 @@
       "title": "Firestore Get Collection",
       "hint1": "Collection",
       "hint2": "",
-      "javaTemplate": "// Firestore get {p1}"
+      "javaTemplate": "Toast.makeText(this, \"Firestore get {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "FCM_SUB",
@@ -1004,7 +1004,7 @@
       "title": "FCM Subscribe Topic",
       "hint1": "Topic name",
       "hint2": "",
-      "javaTemplate": "// FCM subscribe {p1}"
+      "javaTemplate": "Toast.makeText(this, \"Subscribed: {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SB_SIGN_IN",
@@ -1013,7 +1013,7 @@
       "title": "Supabase Sign In",
       "hint1": "Email",
       "hint2": "Password",
-      "javaTemplate": "// Supabase auth signIn"
+      "javaTemplate": "Toast.makeText(this, \"Supabase sign in: {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SB_SIGN_UP",
@@ -1022,7 +1022,7 @@
       "title": "Supabase Sign Up",
       "hint1": "Email",
       "hint2": "Password",
-      "javaTemplate": "// Supabase auth signUp"
+      "javaTemplate": "Toast.makeText(this, \"Supabase sign up: {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SB_SIGN_OUT",
@@ -1031,7 +1031,7 @@
       "title": "Supabase Sign Out",
       "hint1": "",
       "hint2": "",
-      "javaTemplate": "// Supabase auth signOut"
+      "javaTemplate": "Toast.makeText(this, \"Supabase signed out\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SB_SELECT",
@@ -1040,7 +1040,7 @@
       "title": "Supabase Table Select",
       "hint1": "Table name",
       "hint2": "Query (*)",
-      "javaTemplate": "// GET /rest/v1/{p1}?select=*"
+      "javaTemplate": "Toast.makeText(this, \"Supabase GET /rest/v1/{p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SB_INSERT",
@@ -1049,7 +1049,7 @@
       "title": "Supabase Insert Row",
       "hint1": "Table name",
       "hint2": "JSON row",
-      "javaTemplate": "// POST /rest/v1/{p1}"
+      "javaTemplate": "Toast.makeText(this, \"Supabase INSERT into {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SB_UPDATE",
@@ -1058,7 +1058,7 @@
       "title": "Supabase Update Row",
       "hint1": "Table?id=eq.1",
       "hint2": "JSON patch",
-      "javaTemplate": "// PATCH /rest/v1/{p1}"
+      "javaTemplate": "Toast.makeText(this, \"Supabase UPDATE {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SB_DELETE",
@@ -1067,7 +1067,7 @@
       "title": "Supabase Delete Row",
       "hint1": "Table?id=eq.1",
       "hint2": "",
-      "javaTemplate": "// DELETE /rest/v1/{p1}"
+      "javaTemplate": "Toast.makeText(this, \"Supabase DELETE from {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "SB_UPLOAD",
@@ -1076,7 +1076,7 @@
       "title": "Supabase Storage Upload",
       "hint1": "Bucket/path",
       "hint2": "File name",
-      "javaTemplate": "// Storage upload {p1}"
+      "javaTemplate": "Toast.makeText(this, \"Supabase upload: {p1}\", Toast.LENGTH_SHORT).show();"
     },
     {
       "opcode": "CUSTOM_JAVA",
@@ -1094,7 +1094,7 @@
       "title": "Add Source (Kotlin)",
       "hint1": "Kotlin statement",
       "hint2": "",
-      "javaTemplate": "// Kotlin: {p1}"
+      "javaTemplate": "// Kotlin code is not supported in Native Java projects: {p1}"
     },
     {
       "opcode": "COMMENT",

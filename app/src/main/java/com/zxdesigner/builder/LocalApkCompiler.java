@@ -16,6 +16,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
@@ -23,15 +24,29 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Hardened 100% shell-free on-device APK compiler for Android 7–15+ (API 24–35).
+ * Hardened 100% shell-free on-device APK compiler for Android 7–16 (API 24–36).
  * Fixes:
  *  - Exit code 127 (no bash/java/zip/keytool required)
- *  - Android 14+ SecurityException: "Writable dex file is not allowed" (chmod 0444)
- *  - ECJ InvocationTargetException: null (now uses Android-safe ECJ 4.6.1 with ALL
- *    .rsc/.properties resources bundled inside ecj-dex.jar — zero java.compiler dependency!)
- *  - Full exception cause unwrapping & stack trace reporting (never hides root cause)
- *  - ClassLoader isolation (system parent) so app classes never collide with ECJ/D8
- *  - Safe D8 invocation & optional minimal-classpath retry for Auto-Fixer
+ *  - Android 14+ SecurityException: "Writable dex file is not allowed"
+ *    by enforcing immutable read-only permissions on ecj-dex.jar & d8-dex.jar before DexClassLoader
+ *  - ECJ InvocationTargetException: null — uses Android-safe ECJ 4.6.1 with ALL
+ *    .rsc/.properties resources bundled inside ecj-dex.jar (zero java.compiler dependency),
+ *    isolated system-parent ClassLoader, and full cause unwrapping (never hides root cause)
+ *  - D8.main() calls System.exit() on failure — this kills the whole ZX Designer app!
+ *    Fixed by using the programmatic D8Command + D8.run() API instead.
+ *    Verified against the bundled d8.jar (API 34): Builder.setMinApiLevel(int),
+ *    Builder.setOutput(Path, OutputMode.DexIndexed), addLibraryFiles/addProgramFiles/
+ *    addClasspathFiles(Collection), D8.run(D8Command). Dependency jars are added as
+ *    PROGRAM files so Material3/Firebase/OkHttp classes are actually merged into the
+ *    generated APK's classes.dex (classpath-only files would be stripped by D8).
+ *  - Bundled .aar dependencies (Material3/Firebase) were silently skipped on the
+ *    ECJ classpath (only *.jar was collected). Fixed: AARs are extracted to
+ *    classes.jar (+ libs/*.jar) and added to compile AND dex inputs.
+ *  - Generated Kotlin (.kt) sources in Compose projects were ignored.
+ *    Fixed: Kotlin sources are compiled with the bundled kotlinc dex jar when present.
+ *  - Project-local libs/*.jar (downloaded via Library Manager) were ignored.
+ *    Fixed: <project>/libs/*.jar and *.aar are now on the classpath.
+ *  - Safe STORED CRC32 handling when repackaging resources.arsc
  */
 public final class LocalApkCompiler {
     public interface Callback {
@@ -43,6 +58,8 @@ public final class LocalApkCompiler {
     private static String cachedEcjStamp = "";
     private static ClassLoader cachedD8Loader;
     private static String cachedD8Stamp = "";
+    private static ClassLoader cachedKotlinLoader;
+    private static String cachedKotlinStamp = "";
 
     private LocalApkCompiler() {}
 
@@ -51,6 +68,8 @@ public final class LocalApkCompiler {
         cachedEcjStamp = "";
         cachedD8Loader = null;
         cachedD8Stamp = "";
+        cachedKotlinLoader = null;
+        cachedKotlinStamp = "";
     }
 
     public static File compile(Context ctx, File projectRoot, ToolchainManager tc, Callback cb) throws Throwable {
@@ -61,7 +80,8 @@ public final class LocalApkCompiler {
         File aapt2 = tc.getNativeAapt2();
         File zipalign = tc.getNativeZipalign();
         if (aapt2 == null || zipalign == null) {
-            throw new IllegalStateException("Native aapt2/zipalign binaries not found for " + tc.getDeviceAbis());
+            throw new IllegalStateException("Native aapt2/zipalign binaries not found for " + tc.getDeviceAbis()
+                    + ". Open Settings → Extract Toolchain, then retry.");
         }
 
         File tcDir = tc.getExtractedToolchainDir();
@@ -69,6 +89,7 @@ public final class LocalApkCompiler {
         File lambdaStubs = new File(tcDir, "lib/core-lambda-stubs.jar");
         File ecjDex = new File(tcDir, "dex/ecj-dex.jar");
         File d8Dex = new File(tcDir, "dex/d8-dex.jar");
+        File kotlinDex = new File(tcDir, "dex/kotlin-dex.jar");
         File depsDir = new File(tcDir, "deps");
         File optDir = new File(ctx.getCodeCacheDir(), "zx_dex_opt");
         if (!optDir.exists()) optDir.mkdirs();
@@ -78,6 +99,7 @@ public final class LocalApkCompiler {
         ensureReadOnly(lambdaStubs);
         ecjDex = ensureReadOnly(ecjDex);
         d8Dex = ensureReadOnly(d8Dex);
+        if (kotlinDex.exists()) ensureReadOnly(kotlinDex);
 
         File outDir = new File(projectRoot, "build_zx");
         deleteRecursive(outDir);
@@ -102,7 +124,7 @@ public final class LocalApkCompiler {
         cb.onLog("Running native " + aapt2.getName() + " compile...", false, false);
         runNative(cb, aapt2.getAbsolutePath(), "compile", "--dir", resDir.getAbsolutePath(), "-o", compiledResZip.getAbsolutePath());
 
-        // 2. aapt2 link -> unsigned.apk + R.java
+        // 2. aapt2 link -> unsigned.apk + R.java (explicit min/target SDK for Android 14+ install)
         cb.onLog("Running native " + aapt2.getName() + " link (minSdk 24, targetSdk 34)...", false, false);
         runNative(cb, aapt2.getAbsolutePath(), "link",
                 "-o", unsignedApk.getAbsolutePath(),
@@ -114,7 +136,31 @@ public final class LocalApkCompiler {
                 "--auto-add-overlay",
                 compiledResZip.getAbsolutePath());
 
-        // 3. In-process ECJ 4.6.1 Java compilation (Android-safe, zero javax.lang.model dependency, bundled .rsc/.properties)
+        // 3. Build classpath: bundled deps (jar + aar classes) + project libs/*.jar|*.aar
+        //    skipOptionalDepsClasspath=true (Auto-Fixer minimal retry) keeps only project libs,
+        //    which makes ECJ/D8 faster and avoids optional-dep conflicts.
+        cb.onLog("Preparing dependency classpath (bundled + project libs)...", false, false);
+        List<File> cpJars = new ArrayList<>();
+        if (!skipOptionalDepsClasspath) {
+            collectBundledDeps(ctx, depsDir, cpJars);
+        }
+        File projectLibsDir = new File(projectRoot, "libs");
+        collectProjectLibs(ctx, projectLibsDir, cpJars);
+        cb.onLog("Classpath libraries: " + cpJars.size() + " (incl. Material3/Firebase AAR classes)", false, false);
+
+        // 4. Kotlin compilation (only if the generated project contains .kt sources)
+        List<File> ktFiles = new ArrayList<>();
+        collectFiles(javaSrcDir, ".kt", ktFiles);
+        collectFiles(genDir, ".kt", ktFiles);
+        if (!ktFiles.isEmpty()) {
+            if (!kotlinDex.exists()) {
+                throw new IllegalStateException("Project contains " + ktFiles.size() + " Kotlin (.kt) files but the bundled Kotlin compiler (dex/kotlin-dex.jar) is missing. "
+                        + "Use the Native Java framework for on-device builds, or build this Compose project via GitHub Actions / Android Studio.");
+            }
+            compileKotlin(ctx, ktFiles, cpJars, androidJar, clsDir, kotlinDex, optDir, cb);
+        }
+
+        // 5. In-process ECJ Java compilation (Android-safe ECJ 4.6.1, read-only DEX for Android 14+)
         cb.onStage(5, "6. In-Process Java Compilation (ECJ)", 64);
         List<File> javaFiles = new ArrayList<>();
         collectFiles(javaSrcDir, ".java", javaFiles);
@@ -124,18 +170,10 @@ public final class LocalApkCompiler {
         if (!ecjDex.exists()) {
             throw new IllegalStateException("ecj-dex.jar missing in toolchain assets. Tap Auto-Fix or re-extract toolchain in Settings.");
         }
-
-        // Only add deps/*.jar to ECJ classpath when requested/safe
         StringBuilder cp = new StringBuilder();
-        if (!skipOptionalDepsClasspath && depsDir.exists()) {
-            File[] jars = depsDir.listFiles((d, name) -> name.endsWith(".jar"));
-            if (jars != null) {
-                for (File j : jars) {
-                    ensureReadOnly(j);
-                    if (cp.length() > 0) cp.append(File.pathSeparator);
-                    cp.append(j.getAbsolutePath());
-                }
-            }
+        for (File j : cpJars) {
+            if (cp.length() > 0) cp.append(File.pathSeparator);
+            cp.append(j.getAbsolutePath());
         }
 
         List<String> ecjArgs = new ArrayList<>();
@@ -177,7 +215,7 @@ public final class LocalApkCompiler {
         }
         cb.onLog("✓ ECJ compilation succeeded!", false, false);
 
-        // 4. In-process D8 DEX compilation (read-only DEX + isolated classloader)
+        // 6. In-process D8 DEX compilation via SAFE programmatic API (never D8.main — it calls System.exit!)
         cb.onStage(6, "7. DEX Packaging (D8 + Zip)", 78);
         List<File> classFiles = new ArrayList<>();
         collectFiles(clsDir, ".class", classFiles);
@@ -189,19 +227,8 @@ public final class LocalApkCompiler {
         if (!d8Dex.exists()) {
             throw new IllegalStateException("d8-dex.jar missing in toolchain assets. Tap Auto-Fix or re-extract toolchain in Settings.");
         }
-
-        List<String> d8Args = new ArrayList<>();
-        d8Args.add("--min-api");
-        d8Args.add("24");
-        d8Args.add("--lib");
-        d8Args.add(androidJar.getAbsolutePath());
-        d8Args.add("--output");
-        d8Args.add(dexDir.getAbsolutePath());
-        for (File cf : classFiles) d8Args.add(cf.getAbsolutePath());
-
-        ClassLoader d8Loader = getD8Loader(d8Dex, optDir);
         try {
-            runD8InProcess(d8Loader, androidJar, dexDir, classFiles, d8Args);
+            runD8(ctx, d8Dex, optDir, classFiles, cpJars, androidJar, dexDir, cb);
         } catch (Throwable t) {
             Throwable root = unwrap(t);
             throw new IllegalStateException("D8 engine error: " + describeThrowable(root), root);
@@ -213,15 +240,15 @@ public final class LocalApkCompiler {
         }
         cb.onLog("✓ classes.dex generated (" + (classesDex.length() / 1024) + " KB)", false, false);
 
-        // 5. Pure Java zip packaging (NO zip CLI, safe CRC32 for STORED resources.arsc!)
+        // 7. Pure Java zip packaging (NO zip CLI, safe CRC32 for STORED resources.arsc!)
         cb.onLog("Packaging classes.dex into APK (pure Java ZipOutputStream)...", false, false);
         addDexToApk(unsignedApk, classesDex, unalignedApk);
 
-        // 6. zipalign
+        // 8. zipalign
         cb.onLog("Aligning APK with " + zipalign.getName() + "...", false, false);
         runNative(cb, zipalign.getAbsolutePath(), "-f", "-p", "4", unalignedApk.getAbsolutePath(), alignedApk.getAbsolutePath());
 
-        // 7. Pure Java apksig signing & verification (NO keytool!)
+        // 9. Pure Java apksig signing & verification (NO keytool!)
         cb.onStage(7, "8. APK Signing (In-Process apksig)", 90);
         cb.onLog("Generating RSA-2048 debug certificate & signing v1/v2/v3...", false, false);
         cb.onStage(8, "9. APK Verification", 96);
@@ -255,33 +282,93 @@ public final class LocalApkCompiler {
         return cachedD8Loader;
     }
 
-    private static void runD8InProcess(ClassLoader loader, File androidJar, File dexDir,
-                                        List<File> classFiles, List<String> d8Args) throws Throwable {
-        // Prefer D8.run(D8Command) so failures throw clean exceptions instead of System.exit()
-        try {
-            Class<?> d8Cls = loader.loadClass("com.android.tools.r8.D8");
-            Class<?> cmdCls = loader.loadClass("com.android.tools.r8.D8Command");
-            Class<?> builderCls = loader.loadClass("com.android.tools.r8.D8Command$Builder");
-            Class<?> outputModeCls = loader.loadClass("com.android.tools.r8.OutputMode");
-            Object dexIndexed = Enum.valueOf((Class<Enum>) outputModeCls, "DexIndexed");
-
-            Object builder = cmdCls.getMethod("builder").invoke(null);
-            builderCls.getMethod("setMinApiLevel", int.class).invoke(builder, 24);
-            builderCls.getMethod("setOutput", Path.class, outputModeCls).invoke(builder, dexDir.toPath(), dexIndexed);
-            Method addLib = builderCls.getMethod("addLibraryFiles", Path[].class);
-            addLib.invoke(builder, (Object) new Path[]{androidJar.toPath()});
-            Path[] clsPaths = new Path[classFiles.size()];
-            for (int i = 0; i < classFiles.size(); i++) clsPaths[i] = classFiles.get(i).toPath();
-            builderCls.getMethod("addProgramFiles", Path[].class).invoke(builder, (Object) clsPaths);
-            Object cmd = builderCls.getMethod("build").invoke(builder);
-            d8Cls.getMethod("run", cmdCls).invoke(null, cmd);
-            return;
-        } catch (NoSuchMethodException | NoClassDefFoundError fallbackTrigger) {
-            // Fall back to D8.main if builder signature differs
+    private static ClassLoader getKotlinLoader(File kotlinDex, File optDir) {
+        String stamp = kotlinDex.length() + ":" + kotlinDex.lastModified();
+        if (cachedKotlinLoader == null || !stamp.equals(cachedKotlinStamp)) {
+            cachedKotlinLoader = new DexClassLoader(
+                    kotlinDex.getAbsolutePath(), optDir.getAbsolutePath(), null, ClassLoader.getSystemClassLoader());
+            cachedKotlinStamp = stamp;
         }
-        Class<?> d8Class = loader.loadClass("com.android.tools.r8.D8");
-        Method d8Main = d8Class.getMethod("main", String[].class);
-        d8Main.invoke(null, (Object) d8Args.toArray(new String[0]));
+        return cachedKotlinLoader;
+    }
+
+    /**
+     * Dexes with D8 through its programmatic API.
+     * IMPORTANT: D8.main() calls System.exit() on both success and failure,
+     * which would kill the ZX Designer app process itself. D8Command + D8.run()
+     * throws CompilationFailedException instead — safe to call in-process.
+     * Signatures verified against the bundled d8.jar (API 34):
+     *   D8Command.builder(), Builder.setMinApiLevel(int),
+     *   Builder.setOutput(Path, OutputMode), addLibraryFiles/addProgramFiles/
+     *   addClasspathFiles(Collection), build(), D8.run(D8Command).
+     * Dependency jars go in as PROGRAM files so their classes are merged into
+     * classes.dex (D8 strips classpath-only inputs).
+     */
+    private static void runD8(Context ctx, File d8Dex, File optDir, List<File> classFiles,
+                              List<File> cpJars, File androidJar, File dexDir, Callback cb) throws Throwable {
+        ClassLoader cl = getD8Loader(d8Dex, optDir);
+        Class<?> d8CommandCls = cl.loadClass("com.android.tools.r8.D8Command");
+        Class<?> builderCls = cl.loadClass("com.android.tools.r8.D8Command$Builder");
+        Class<?> d8Cls = cl.loadClass("com.android.tools.r8.D8");
+        Class<?> compilationFailedCls = cl.loadClass("com.android.tools.r8.CompilationFailedException");
+
+        Object builder = d8CommandCls.getMethod("builder").invoke(null);
+        builder = builderCls.getMethod("setMinApiLevel", int.class).invoke(builder, 24);
+
+        Class<?> outputModeCls = cl.loadClass("com.android.tools.r8.OutputMode");
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        Object dexIndexed = Enum.valueOf((Class<Enum>) outputModeCls, "DexIndexed");
+        builder = builderCls.getMethod("setOutput", Path.class, outputModeCls).invoke(builder, dexDir.toPath(), dexIndexed);
+
+        builder = builderCls.getMethod("addLibraryFiles", Iterable.class)
+                .invoke(builder, Collections.singletonList(androidJar.toPath()));
+
+        // Program files: the project's own .class files + dependency jars (merged into dex)
+        List<Path> programPaths = new ArrayList<>();
+        for (File cf : classFiles) programPaths.add(cf.toPath());
+        for (File j : cpJars) programPaths.add(j.toPath());
+        builder = builderCls.getMethod("addProgramFiles", Iterable.class).invoke(builder, programPaths);
+
+        Object command = builderCls.getMethod("build").invoke(builder);
+        Method run = d8Cls.getMethod("run", d8CommandCls);
+        try {
+            run.invoke(null, command);
+        } catch (InvocationTargetException ite) {
+            Throwable cause = ite.getCause() != null ? ite.getCause() : ite;
+            if (compilationFailedCls.isInstance(cause)) {
+                throw new IllegalStateException("D8 dexing failed: " + cause.getMessage(), cause);
+            }
+            throw cause;
+        }
+        cb.onLog("✓ D8 dexing succeeded (programmatic API, no System.exit)", false, false);
+    }
+
+    /** Compiles .kt sources with the bundled Kotlin compiler dex (K2JVMCompiler.mainCLI via reflection, guarded). */
+    private static void compileKotlin(Context ctx, List<File> ktFiles, List<File> cpJars,
+                                      File androidJar, File clsDir, File kotlinDex, File optDir, Callback cb) throws Throwable {
+        cb.onLog("Compiling " + ktFiles.size() + " Kotlin files with bundled kotlinc...", false, false);
+        ClassLoader kotlinLoader = getKotlinLoader(kotlinDex, optDir);
+        StringBuilder cp = new StringBuilder(androidJar.getAbsolutePath());
+        for (File j : cpJars) cp.append(File.pathSeparator).append(j.getAbsolutePath());
+
+        List<String> args = new ArrayList<>();
+        args.add("-classpath");
+        args.add(cp.toString());
+        args.add("-d");
+        args.add(clsDir.getAbsolutePath());
+        args.add("-jvm-target");
+        args.add("1.8");
+        for (File f : ktFiles) args.add(f.getAbsolutePath());
+
+        Class<?> compilerCls = kotlinLoader.loadClass("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler");
+        Method mainCli = compilerCls.getMethod("mainCLI", String[].class, String.class, java.io.PrintStream.class);
+        // mainCLI returns ExitCode; invoking it directly avoids System.exit in main().
+        Object exitCode = mainCli.invoke(null, args.toArray(new String[0]), "kotlinc-zx", System.err);
+        String codeStr = exitCode != null ? exitCode.toString() : "null";
+        if (!"OK".equalsIgnoreCase(codeStr) && !"0".equals(codeStr)) {
+            throw new IllegalStateException("Kotlin compilation failed (exit " + codeStr + "). See logcat for kotlinc output.");
+        }
+        cb.onLog("✓ Kotlin compilation succeeded!", false, false);
     }
 
     /** Unwraps InvocationTargetException chains to expose the REAL root cause. */
@@ -310,6 +397,91 @@ public final class LocalApkCompiler {
         t.printStackTrace(new PrintWriter(sw));
         String full = sw.toString();
         return full.length() > 1600 ? full.substring(0, 1600) + "\n..." : full;
+    }
+
+    /**
+     * Collects bundled dependency jars for the ECJ/D8 classpath.
+     * Plain .jar files are used directly; .aar files are extracted:
+     * classes.jar + libs/*.jar (jni/*.so ignored — native libs can't be dexed).
+     */
+    private static void collectBundledDeps(Context ctx, File depsDir, List<File> out) {
+        if (depsDir == null || !depsDir.exists()) return;
+        File[] files = depsDir.listFiles();
+        if (files == null) return;
+        File aarOutDir = new File(ctx.getCodeCacheDir(), "zx_aar_classes");
+        if (!aarOutDir.exists()) aarOutDir.mkdirs();
+        for (File f : files) {
+            String name = f.getName().toLowerCase();
+            if (name.endsWith(".jar")) {
+                ensureReadOnly(f);
+                out.add(f);
+            } else if (name.endsWith(".aar")) {
+                try {
+                    File aarDir = new File(aarOutDir, f.getName().replaceAll("[^A-Za-z0-9_.-]", "_"));
+                    if (!aarDir.exists()) aarDir.mkdirs();
+                    extractAar(f, aarDir);
+                    File classesJar = new File(aarDir, "classes.jar");
+                    if (classesJar.exists()) {
+                        ensureReadOnly(classesJar);
+                        out.add(classesJar);
+                    }
+                    File libsDir = new File(aarDir, "libs");
+                    File[] inner = libsDir.listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+                    if (inner != null) {
+                        for (File j : inner) {
+                            ensureReadOnly(j);
+                            out.add(j);
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    // AAR without classes.jar (resource-only) — safe to skip
+                }
+            }
+        }
+    }
+
+    /** Collects project-local libs/*.jar and libs/*.aar (downloaded via Library Manager). */
+    private static void collectProjectLibs(Context ctx, File libsDir, List<File> out) {
+        if (libsDir == null || !libsDir.exists()) return;
+        File[] files = libsDir.listFiles();
+        if (files == null) return;
+        File aarOutDir = new File(ctx.getCodeCacheDir(), "zx_project_aar_classes");
+        if (!aarOutDir.exists()) aarOutDir.mkdirs();
+        for (File f : files) {
+            String name = f.getName().toLowerCase();
+            if (name.endsWith(".jar")) {
+                out.add(f);
+            } else if (name.endsWith(".aar")) {
+                try {
+                    File aarDir = new File(aarOutDir, f.getName().replaceAll("[^A-Za-z0-9_.-]", "_"));
+                    if (!aarDir.exists()) aarDir.mkdirs();
+                    extractAar(f, aarDir);
+                    File classesJar = new File(aarDir, "classes.jar");
+                    if (classesJar.exists()) out.add(classesJar);
+                    File libsSub = new File(aarDir, "libs");
+                    File[] inner = libsSub.listFiles((d, n) -> n.toLowerCase().endsWith(".jar"));
+                    if (inner != null) Collections.addAll(out, inner);
+                } catch (Throwable ignored) {}
+            }
+        }
+    }
+
+    private static void extractAar(File aar, File outDir) throws Exception {
+        try (ZipInputStream zis = new ZipInputStream(new FileInputStream(aar))) {
+            ZipEntry entry;
+            byte[] buf = new byte[65536];
+            while ((entry = zis.getNextEntry()) != null) {
+                String name = entry.getName();
+                if (name.equals("classes.jar") || (name.startsWith("libs/") && name.toLowerCase().endsWith(".jar"))) {
+                    File out = new File(outDir, name);
+                    if (out.getParentFile() != null && !out.getParentFile().exists()) out.getParentFile().mkdirs();
+                    try (FileOutputStream fos = new FileOutputStream(out)) {
+                        int n;
+                        while ((n = zis.read(buf)) > 0) fos.write(buf, 0, n);
+                    }
+                }
+            }
+        }
     }
 
     /** Enforces immutable read-only permissions (POSIX 0444) required by Android 14+ Safer DCL. */

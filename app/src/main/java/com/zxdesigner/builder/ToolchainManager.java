@@ -6,10 +6,12 @@ import android.os.Build;
 import com.google.gson.Gson;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -17,7 +19,12 @@ import java.util.List;
 /**
  * Manages the bundled APK build toolchain stored in:
  * - jniLibs/arm64-v8a/libaapt2.so & libzipalign.so (executable on Android 10+ arm64 phones!)
+ * - jniLibs/x86_64/libaapt2.so & libzipalign.so (executable on x86_64 emulators!)
  * - assets/toolchain/ (JVM jars + arm64-v8a & x86_64 binaries + CI workflow + manifest)
+ *
+ * extractAll() extracts EVERY manifest tool plus ci/template/licenses files so that
+ * ProjectCodeGenerator can always copy zx_build.sh and the CI workflow into exported
+ * projects, and verifies SHA-256 integrity of every extracted binary.
  */
 public class ToolchainManager {
     public static class ToolEntry {
@@ -38,6 +45,13 @@ public class ToolchainManager {
         public String notes;
         public List<ToolEntry> tools = new ArrayList<>();
     }
+
+    /** Extra asset files that must also be extracted (not in the binary manifest). */
+    private static final String[] EXTRA_ASSETS = {
+            "toolchain/ci/build-apk.yml",
+            "toolchain/template/zx_build.sh",
+            "toolchain/licenses/ANDROID_BUILD_TOOLS_NOTICE.txt",
+    };
 
     private final Context context;
     private ToolchainManifest cached;
@@ -63,19 +77,34 @@ public class ToolchainManager {
         return dir;
     }
 
+    /** First ABI (in device preference order) for which we ship native aapt2/zipalign. */
+    public String getPrimaryAbi() {
+        if (Build.SUPPORTED_ABIS == null) return null;
+        for (String abi : Build.SUPPORTED_ABIS) {
+            if ("arm64-v8a".equalsIgnoreCase(abi) || "x86_64".equalsIgnoreCase(abi)) return abi;
+        }
+        return null;
+    }
+
     public File getNativeAapt2() {
-        File libFile = new File(context.getApplicationInfo().nativeLibraryDir, "libaapt2.so");
-        if (libFile.exists() && libFile.canExecute()) return libFile;
-        File x86 = new File(getExtractedToolchainDir(), "bin/x86_64/aapt2");
-        if (x86.exists() && x86.canExecute()) return x86;
+        String abi = getPrimaryAbi();
+        if (abi != null) {
+            File libFile = new File(context.getApplicationInfo().nativeLibraryDir, "libaapt2.so");
+            if (libFile.exists() && libFile.canExecute()) return libFile;
+            File extracted = new File(getExtractedToolchainDir(), "bin/" + abi + "/aapt2");
+            if (extracted.exists() && extracted.canExecute()) return extracted;
+        }
         return null;
     }
 
     public File getNativeZipalign() {
-        File libFile = new File(context.getApplicationInfo().nativeLibraryDir, "libzipalign.so");
-        if (libFile.exists() && libFile.canExecute()) return libFile;
-        File x86 = new File(getExtractedToolchainDir(), "bin/x86_64/zipalign");
-        if (x86.exists() && x86.canExecute()) return x86;
+        String abi = getPrimaryAbi();
+        if (abi != null) {
+            File libFile = new File(context.getApplicationInfo().nativeLibraryDir, "libzipalign.so");
+            if (libFile.exists() && libFile.canExecute()) return libFile;
+            File extracted = new File(getExtractedToolchainDir(), "bin/" + abi + "/zipalign");
+            if (extracted.exists() && extracted.canExecute()) return extracted;
+        }
         return null;
     }
 
@@ -88,24 +117,28 @@ public class ToolchainManager {
         return false;
     }
 
-    public boolean isNativeBinaryCompatible() {
-        if (getNativeAapt2() != null && getNativeZipalign() != null) return true;
+    public boolean supportsX86_64() {
         String[] abis = Build.SUPPORTED_ABIS;
         if (abis == null) return false;
         for (String abi : abis) {
-            if ("arm64-v8a".equalsIgnoreCase(abi) || "x86_64".equalsIgnoreCase(abi)) return true;
+            if ("x86_64".equalsIgnoreCase(abi)) return true;
         }
         return false;
+    }
+
+    public boolean isNativeBinaryCompatible() {
+        return getNativeAapt2() != null && getNativeZipalign() != null;
     }
 
     public String nativeAbiStatusSummary() {
         File aapt = getNativeAapt2();
         File zip = getNativeZipalign();
+        String abi = getPrimaryAbi();
         if (aapt != null && zip != null) {
-            return "Ready (" + (supportsArm64() ? "arm64-v8a" : "x86_64") + "): " + aapt.getName() + " & " + zip.getName();
+            return "Ready (" + (abi != null ? abi : "native") + "): " + aapt.getName() + " & " + zip.getName();
         }
-        if (supportsArm64()) {
-            return "arm64-v8a bundled in assets/toolchain/bin/arm64-v8a/ & jniLibs/arm64-v8a/";
+        if (abi != null) {
+            return abi + " bundled in assets/toolchain/bin/" + abi + "/ & jniLibs/" + abi + "/ — run Extract Toolchain in Settings";
         }
         return "Device: " + getDeviceAbis() + " — use GitHub Actions cloud build for final link";
     }
@@ -131,6 +164,20 @@ public class ToolchainManager {
         return count;
     }
 
+    private static String sha256Hex(File f) {
+        try (InputStream in = new FileInputStream(f)) {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+            StringBuilder sb = new StringBuilder();
+            for (byte b : md.digest()) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public List<String> extractAll(ExtractCallback cb) throws Exception {
         return extractAll(cb, false);
     }
@@ -145,16 +192,29 @@ public class ToolchainManager {
             if (out.getParentFile() != null && !out.getParentFile().exists()) {
                 out.getParentFile().mkdirs();
             }
-            if (force || !out.exists() || out.length() != t.sizeBytes) {
+            boolean needExtract = force || !out.exists() || out.length() != t.sizeBytes;
+            if (!needExtract && t.sha256 != null && !t.sha256.isEmpty()) {
+                String actual = sha256Hex(out);
+                if (actual == null || !actual.equalsIgnoreCase(t.sha256)) needExtract = true;
+            }
+            if (needExtract) {
                 if (out.exists()) {
                     try { android.system.Os.chmod(out.getAbsolutePath(), 0644); } catch (Throwable ignored) {}
                     out.setWritable(true, true);
+                    out.setReadable(true, true);
+                    out.setExecutable(true, false);
                 }
                 try (InputStream in = context.getAssets().open(t.path);
                      FileOutputStream fos = new FileOutputStream(out)) {
-                    byte[] buf = new byte[16384];
+                    byte[] buf = new byte[65536];
                     int n;
                     while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+                }
+                if (t.sha256 != null && !t.sha256.isEmpty()) {
+                    String actual = sha256Hex(out);
+                    if (actual != null && !actual.equalsIgnoreCase(t.sha256)) {
+                        throw new IllegalStateException("SHA-256 mismatch for " + t.path + " — toolchain file corrupted, please re-download the app");
+                    }
                 }
             }
             if (rel.startsWith("bin/")) {
@@ -167,6 +227,22 @@ public class ToolchainManager {
             }
             extracted.add(out.getAbsolutePath());
             if (cb != null) cb.onToolExtracted(t.name, t.version);
+        }
+        // Extra non-binary assets: CI workflow template + portable build script + license
+        for (String asset : EXTRA_ASSETS) {
+            String rel = asset.startsWith("toolchain/") ? asset.substring("toolchain/".length()) : asset;
+            File out = new File(root, rel);
+            if (out.getParentFile() != null && !out.getParentFile().exists()) out.getParentFile().mkdirs();
+            try (InputStream in = context.getAssets().open(asset);
+                 FileOutputStream fos = new FileOutputStream(out)) {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+            } catch (Exception e) {
+                // non-fatal: exported projects just won't get the file
+            }
+            if (rel.endsWith(".sh")) out.setExecutable(true, false);
+            extracted.add(out.getAbsolutePath());
         }
         return extracted;
     }

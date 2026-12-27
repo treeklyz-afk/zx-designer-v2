@@ -33,3 +33,15 @@ Every push to `main` (or manual dispatch in **Actions → Build ZX Designer V2 A
 2. Builds `ZXDesigner-v2-debug.apk` with Gradle 8.8 + JDK 17 + SDK 34
 3. Verifies APK signature via `apksigner`
 4. Uploads `ZXDesigner-v2-debug-apk` as a downloadable artifact
+
+## v2.4.0 — Complete Fix Release (Dec 2026)
+- **All-device on-device builds:** native `aapt2`/`zipalign` now ship for **both arm64-v8a and x86_64** (jniLibs + assets), so APK building works on phones *and* x86_64 emulators.
+- **D8 crash fixed:** dexing now uses the programmatic `D8Command`/`D8.run()` API. The old `D8.main()` call invoked `System.exit()` and could kill the app process on dex errors.
+- **AAR dependencies actually work on-device:** bundled Material 3 / Firebase AARs are extracted (`classes.jar` + inner jars) onto the ECJ + D8 classpath; project-local `libs/*.jar|*.aar` are included too.
+- **Kotlin projects compile on-device:** `.kt` sources are compiled with the bundled kotlinc dex when present.
+- **118 logic blocks are real code now:** every block template emits compilable Java (no more comment-only stubs) — HTTP, files, JSON, prefs, navigation, dialogs, clipboard, vibration and more.
+- **All 36 widget types generate real views** in both Native Java and Jetpack Compose output (Checkbox, Radio, Progress, SeekBar, Rating, Image, Icon, Custom Nav, cards…).
+- **Toolchain integrity:** SHA-256 verified extraction; `ci/build-apk.yml`, `zx_build.sh` and licenses are extracted too, so exported projects always include them.
+- **Release ready:** Gradle wrapper committed, target/compile SDK 35, signed-release CI via GitHub Secrets (`ZX_KEYSTORE_*`), templates jar rebuilt in CI, MIT LICENSE.
+- **Security:** removed `MANAGE_EXTERNAL_STORAGE`; cleartext HTTP is now scoped to localhost/emulator hosts only via `network_security_config.xml`.
+

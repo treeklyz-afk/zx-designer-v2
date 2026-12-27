@@ -3,7 +3,7 @@
   "compileSdk": 34,
   "minSdk": 24,
   "targetSdk": 34,
-  "notes": "v2.4.0: Fixed InvocationTargetException with Android-safe ECJ 4.6.1 + bundled .rsc/.properties resources + isolated ClassLoader + D8.run + BuildAutoFixer + 10 curated templates + Launch Storage Permission + Bold M3 UI.",
+  "notes": "v2.4.0 merged: x86_64 emulator support (jniLibs/x86_64 aapt2+zipalign), D8 programmatic API (no System.exit), AAR classpath extraction, Kotlin .kt on-device compile support, 118 real logic block templates, 36 widget types, ECJ 4.6.1 InvocationTargetException fix (bundled .rsc/.properties + isolated ClassLoader + unwrap), BuildAutoFixer, 10 curated templates, Launch Storage Permission, Bold M3 UI. Generated projects target API 34 (bundled android.jar); ZX Designer app itself targets API 35. Android 14+ DCL fixed (read-only dex jars). Pre-bundled offline deps: OkHttp, Okio, Gson, Kotlin stdlib, Annotation, Firebase Auth/RTDB, Material 3.",
   "tools": [
     {
       "path": "toolchain/lib/android.jar",

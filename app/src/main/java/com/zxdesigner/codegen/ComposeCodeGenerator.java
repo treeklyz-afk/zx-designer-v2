@@ -186,6 +186,7 @@ public final class ComposeCodeGenerator {
         sb.append("import androidx.compose.material3.*\n");
         sb.append("import androidx.compose.runtime.*\n");
         sb.append("import androidx.compose.ui.Modifier\n");
+        sb.append("import androidx.compose.ui.Alignment\n");
         sb.append("import androidx.compose.ui.text.font.FontWeight\n");
         sb.append("import androidx.compose.ui.unit.dp\n\n");
         sb.append("@Composable\n");
@@ -212,6 +213,36 @@ public final class ComposeCodeGenerator {
                 sb.append("            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {\n");
                 sb.append("                Text(\"").append(esc(w.prop("text", w.label))).append("\")\n");
                 sb.append("                Switch(checked = checked").append(i).append(", onCheckedChange = { checked").append(i).append(" = it })\n");
+                sb.append("            }\n");
+            } else if ("CHECKBOX".equals(w.type)) {
+                sb.append("            var checkedCb").append(i).append(" by remember { mutableStateOf(").append("true".equalsIgnoreCase(w.prop("checked", "false"))).append(") }\n");
+                sb.append("            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {\n");
+                sb.append("                Text(\"").append(esc(w.prop("text", w.label))).append("\")\n");
+                sb.append("                Checkbox(checked = checkedCb").append(i).append(", onCheckedChange = { checkedCb").append(i).append(" = it })\n");
+                sb.append("            }\n");
+            } else if ("RADIO".equals(w.type)) {
+                sb.append("            var radio").append(i).append(" by remember { mutableStateOf(").append("true".equalsIgnoreCase(w.prop("checked", "false"))).append(") }\n");
+                sb.append("            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {\n");
+                sb.append("                Text(\"").append(esc(w.prop("text", w.label))).append("\")\n");
+                sb.append("                RadioButton(selected = radio").append(i).append(", onClick = { radio").append(i).append(" = !radio").append(i).append(" })\n");
+                sb.append("            }\n");
+            } else if ("PROGRESS".equals(w.type)) {
+                sb.append("            LinearProgressIndicator(progress = { ").append(safeFloatStr(w.prop("progress", "65"), 65)).append("f / 100f }, modifier = Modifier.fillMaxWidth())\n");
+            } else if ("SEEKBAR".equals(w.type)) {
+                sb.append("            var seek").append(i).append(" by remember { mutableStateOf(").append(safeFloatStr(w.prop("progress", "50"), 50)).append("f) }\n");
+                sb.append("            Slider(value = seek").append(i).append(", onValueChange = { seek").append(i).append(" = it }, valueRange = 0f..100f)\n");
+            } else if ("RATING".equals(w.type)) {
+                sb.append("            Text(\"").append(esc(w.prop("rating", "4"))).append(" / 5 stars\", style = MaterialTheme.typography.bodyMedium)\n");
+            } else if ("IMAGE".equals(w.type)) {
+                sb.append("            Card(modifier = Modifier.fillMaxWidth().height(160.dp)) { Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(\"Image\") } }\n");
+            } else if ("ICON".equals(w.type)) {
+                sb.append("            Text(\"").append(esc(w.prop("iconName", "★"))).append("\", style = MaterialTheme.typography.headlineMedium)\n");
+            } else if ("CUSTOM_NAV".equals(w.type)) {
+                sb.append("            NavigationBar {\n");
+                String[] navItems = w.prop("items", "Home,Search,Saved,Profile").split(",");
+                for (int ni = 0; ni < navItems.length; ni++) {
+                    sb.append("                NavigationBarItem(selected = ").append(ni == 0).append(", onClick = { ").append(ni == 0 ? "" : "onNavigate(\"" + routeOf(navItems[ni].trim()) + "\")").append(" }, icon = { Text(\"").append(esc(navItems[ni].trim())).append("\") }, label = { Text(\"").append(esc(navItems[ni].trim())).append("\") })\n");
+                }
                 sb.append("            }\n");
             } else if ("DIVIDER".equals(w.type)) {
                 sb.append("            HorizontalDivider()\n");
@@ -243,6 +274,10 @@ public final class ComposeCodeGenerator {
             }
         }
         return "";
+    }
+
+    private static String safeFloatStr(String s, float fb) {
+        try { return String.valueOf(Float.parseFloat(s.trim())); } catch (Exception e) { return String.valueOf(fb); }
     }
 
     private static String routeOf(String name) {

@@ -4,20 +4,33 @@ plugins {
 
 android {
     namespace 'com.zxdesigner'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.zxdesigner"
         minSdk 24
-        targetSdk 34
+        targetSdk 35
         versionCode 7
         versionName "2.4.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
 
+
+    signingConfigs {
+        if (project.hasProperty('ZX_KEYSTORE_FILE')) {
+            release {
+                storeFile file(project.property('ZX_KEYSTORE_FILE'))
+                storePassword project.property('ZX_KEYSTORE_PASSWORD')
+                keyAlias project.property('ZX_KEY_ALIAS')
+                keyPassword project.property('ZX_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig signingConfigs.findByName('release')
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
