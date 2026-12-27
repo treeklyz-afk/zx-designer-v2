@@ -50,16 +50,16 @@ public class WelcomeActivity extends BaseZxActivity {
         title.setText("Welcome to\nZX Designer");
         title.setGravity(Gravity.CENTER);
         title.setTextColor(Color.WHITE);
-        title.setTextSize(30f);
+        title.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 32f));
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, ColorUtil.dp(this, 24), 0, ColorUtil.dp(this, 10));
+        title.setPadding(0, ColorUtil.dp(this, 24), 0, ColorUtil.dp(this, 12));
         content.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("Create stunning apps without coding.\nVisual canvas, themes, backends & APK builds.");
+        sub.setText("Create stunning apps without coding.\nVisual canvas, logic blocks, backends & real APK builds.");
         sub.setGravity(Gravity.CENTER);
         sub.setTextColor(UiKit.TEXT_SECONDARY);
-        sub.setTextSize(14.5f);
+        sub.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 15f));
         sub.setLineSpacing(ColorUtil.dp(this, 4), 1f);
         content.addView(sub);
 
@@ -84,9 +84,10 @@ public class WelcomeActivity extends BaseZxActivity {
         TextView guest = new TextView(this);
         guest.setText("Continue as Guest  →");
         guest.setTextColor(UiKit.NEON);
-        guest.setTextSize(14f);
+        guest.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 15f));
         guest.setTypeface(Typeface.DEFAULT_BOLD);
         guest.setGravity(Gravity.CENTER);
+        guest.setMinHeight(ColorUtil.dp(this, 48));
         guest.setPadding(0, ColorUtil.dp(this, 14), 0, ColorUtil.dp(this, 6));
         guest.setOnClickListener(v -> {
             ZxApplication.get().auth().continueAsGuest();
@@ -96,11 +97,11 @@ public class WelcomeActivity extends BaseZxActivity {
         content.addView(guest);
 
         TextView offlineNote = new TextView(this);
-        offlineNote.setText("Offline-first • No cloud account required for local projects");
+        offlineNote.setText("Offline-first • 10 ready templates • Auto-Fixer built in");
         offlineNote.setTextColor(UiKit.TEXT_MUTED);
-        offlineNote.setTextSize(11.5f);
+        offlineNote.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 12f));
         offlineNote.setGravity(Gravity.CENTER);
-        offlineNote.setPadding(0, ColorUtil.dp(this, 12), 0, 0);
+        offlineNote.setPadding(0, ColorUtil.dp(this, 10), 0, 0);
         content.addView(offlineNote);
 
         frame.addView(content, new FrameLayout.LayoutParams(

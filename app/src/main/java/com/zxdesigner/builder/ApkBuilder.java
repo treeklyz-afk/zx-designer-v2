@@ -2,6 +2,7 @@ package com.zxdesigner.builder;
 
 import android.content.Context;
 
+import com.zxdesigner.ZxApplication;
 import com.zxdesigner.backend.BackendValidator;
 import com.zxdesigner.codegen.ProjectCodeGenerator;
 import com.zxdesigner.model.ZxActivitySpec;
@@ -9,16 +10,13 @@ import com.zxdesigner.model.ZxLibrarySpec;
 import com.zxdesigner.model.ZxProject;
 import com.zxdesigner.model.ZxWidgetSpec;
 
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.InputStreamReader;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Real 9-stage APK Builder pipeline.
- * Never displays fake progress or fake success: reports exact validation errors,
- * toolchain ABI compatibility, and real process output/exit codes when running locally.
+ * Real 9-stage APK Builder pipeline with integrated BuildAutoFixer:
+ * - Auto-fixes common schema/permission/cache issues before compiling
+ * - Unwraps InvocationTargetException chains and prints full diagnostic traces
+ * - Automatically retries once with targeted recovery on recoverable ECJ/D8/DEX failures
  */
 public class ApkBuilder {
     public static final String[] STAGES = new String[]{
@@ -47,10 +45,35 @@ public class ApkBuilder {
     }
 
     public void runBuild(Context ctx, ZxProject project, ToolchainManager toolchain, BuildListener listener) {
+        runBuild(ctx, project, toolchain, false, listener);
+    }
+
+    public void runBuild(Context ctx, ZxProject project, ToolchainManager toolchain, boolean forceAutoFix, BuildListener listener) {
         long start = System.currentTimeMillis();
         StringBuilder fullLog = new StringBuilder();
+        File buildRoot = project != null ? new File(ctx.getFilesDir(), "builds/" + project.id) : null;
+        File srcRoot = buildRoot != null ? new File(buildRoot, "project_src") : null;
 
         try {
+            // Stage 0: Pre-build Auto-Fixer Pass
+            if (project != null) {
+                BuildAutoFixer.FixReport preFix = BuildAutoFixer.autoFixProjectAndEnv(ctx, project, toolchain);
+                if (preFix.hasFixes() || forceAutoFix) {
+                    log(listener, fullLog, "[Auto-Fixer] Checking & repairing project/toolchain...", false, false);
+                    for (String fix : preFix.fixes) {
+                        log(listener, fullLog, "  ✦ Fixed: " + fix, false, true);
+                    }
+                    if (preFix.changedProject) {
+                        ZxApplication.get().projects().saveProject(project);
+                    }
+                    if (preFix.forceReextractToolchain || forceAutoFix) {
+                        LocalApkCompiler.clearLoaderCache();
+                        toolchain.extractAll(null, true);
+                        log(listener, fullLog, "  ✦ Re-extracted toolchain with read-only 0444 DEX permissions.", false, false);
+                    }
+                }
+            }
+
             // Stage 1: Project Validation
             stage(listener, fullLog, 0, 8, "Validating project schema, package, start activity & navigation...");
             if (project == null) {
@@ -78,7 +101,6 @@ public class ApkBuilder {
                     return;
                 }
             }
-            // Validate navigation targets
             for (ZxActivitySpec a : project.activities) {
                 if (!a.enabled || !a.included) continue;
                 for (ZxWidgetSpec w : a.widgets) {
@@ -96,8 +118,6 @@ public class ApkBuilder {
 
             // Stage 2 & 3: Activity & Widget Generation
             stage(listener, fullLog, 1, 20, "Generating Java Activities & AndroidManifest.xml...");
-            File buildRoot = new File(ctx.getFilesDir(), "builds/" + project.id);
-            File srcRoot = new File(buildRoot, "project_src");
             ProjectCodeGenerator.GeneratedOutput gen = ProjectCodeGenerator.generateProject(ctx, project, srcRoot);
             log(listener, fullLog, "✓ Generated " + gen.activityCount + " activities and " + gen.files.size() + " files.", false, false);
 
@@ -116,7 +136,7 @@ public class ApkBuilder {
             int present = toolchain.countPresentTools();
             log(listener, fullLog, "Toolchain bundle v" + tm.bundleVersion + " | Present tools: " + present + "/" + tm.tools.size(), false, false);
             log(listener, fullLog, "Device ABIs: " + toolchain.getDeviceAbis(), false, false);
-            toolchain.extractAll((name, ver) -> log(listener, fullLog, "  • Ready: " + name + " (" + ver + ")", false, false));
+            toolchain.extractAll((name, ver) -> log(listener, fullLog, "  • Ready: " + name + " (" + ver + ")", false, false), forceAutoFix);
 
             // Stage 5: Dependency Resolution
             stage(listener, fullLog, 4, 58, "Validating enabled libraries & ABIs...");
@@ -132,36 +152,56 @@ public class ApkBuilder {
             }
             log(listener, fullLog, "✓ Dependencies resolved (" + libCount + " custom libraries).", false, false);
 
-            // Stage 6: Compilation — HONEST check of device native ABI compatibility
-            stage(listener, fullLog, 5, 68, "Preparing compiler invocation (aapt2 + ecj + d8)...");
+            // Stage 6: Compilation — honest check of native binary ABI
+            stage(listener, fullLog, 5, 68, "Preparing compiler invocation (aapt2 + ecj 4.6.1 + d8)...");
             if (!toolchain.isNativeBinaryCompatible()) {
                 log(listener, fullLog,
-                        "WARN: Bundled native aapt2/zipalign are x86_64 Linux binaries; this device runs " + toolchain.getDeviceAbis() + ".",
+                        "WARN: Native aapt2/zipalign not compatible with " + toolchain.getDeviceAbis() + ".",
                         false, true);
-                log(listener, fullLog,
-                        "All architecture-independent jars (android.jar, ecj.jar, d8.jar, apksigner.jar, core-lambda-stubs.jar) are extracted and verified.",
-                        false, false);
-                log(listener, fullLog,
-                        "Secure project ZIP + GitHub Actions workflow (.github/workflows/build-apk.yml) + zx_build.sh are ready at: " + zipOut.getAbsolutePath(),
-                        false, false);
                 fail(listener, fullLog, start,
-                        "On-device native aapt2 binary ABI mismatch (" + toolchain.getDeviceAbis() + " vs bundled x86_64-linux-glibc). " +
-                        "ZX Designer never fakes APK success. Your full project ZIP (with GitHub Actions cloud build workflow and portable zx_build.sh) " +
-                        "has been generated and verified at: " + zipOut.getName() + ". Use Export / Cloud Build to compile the signed APK.",
-                        "assets/toolchain/bin/x86_64/aapt2", 0);
+                        "On-device native aapt2 binary ABI mismatch (" + toolchain.getDeviceAbis() + "). " +
+                        "Export your project ZIP (" + zipOut.getName() + ") and build with GitHub Actions cloud build.",
+                        "assets/toolchain/bin/", 0);
                 return;
             }
 
-            // Run 100% shell-free in-process APK compilation (aapt2 + ECJ DexClassLoader + D8 DexClassLoader + pure Java Zip + zipalign + apksig)
-            File apkOut = LocalApkCompiler.compile(ctx, srcRoot, toolchain, new LocalApkCompiler.Callback() {
-                @Override public void onStage(int stageIndex, String stageName, int percent) {
-                    listener.onStageChanged(stageIndex, stageName, percent);
-                    fullLog.append("[").append(stageName).append("]\n");
+            // Use minimal bootclasspath by default when project has 0 custom libraries (faster & safer!)
+            boolean skipOptionalDeps = (libCount == 0);
+            File apkOut;
+            try {
+                apkOut = LocalApkCompiler.compile(ctx, srcRoot, toolchain, skipOptionalDeps, new LocalApkCompiler.Callback() {
+                    @Override public void onStage(int stageIndex, String stageName, int percent) {
+                        listener.onStageChanged(stageIndex, stageName, percent);
+                        fullLog.append("[").append(stageName).append("]\n");
+                    }
+                    @Override public void onLog(String line, boolean isError, boolean isWarning) {
+                        log(listener, fullLog, line, isError, isWarning);
+                    }
+                });
+            } catch (Throwable firstErr) {
+                String errDesc = LocalApkCompiler.describeThrowable(firstErr);
+                log(listener, fullLog, "WARN: First attempt failed (" + errDesc + "). Running Auto-Fixer...", false, true);
+                log(listener, fullLog, LocalApkCompiler.stackTrace(LocalApkCompiler.unwrap(firstErr)), false, true);
+
+                BuildAutoFixer.FixReport recovery = BuildAutoFixer.diagnoseAndRepairFailure(ctx, srcRoot, toolchain, errDesc);
+                for (String fix : recovery.fixes) {
+                    log(listener, fullLog, "  ✦ Auto-Fix: " + fix, false, true);
                 }
-                @Override public void onLog(String line, boolean isError, boolean isWarning) {
-                    log(listener, fullLog, line, isError, isWarning);
+                if (recovery.forceReextractToolchain) {
+                    LocalApkCompiler.clearLoaderCache();
+                    toolchain.extractAll(null, true);
                 }
-            });
+                log(listener, fullLog, "[Auto-Fixer] Retrying APK compilation with clean cache & minimal classpath...", false, false);
+                apkOut = LocalApkCompiler.compile(ctx, srcRoot, toolchain, true, new LocalApkCompiler.Callback() {
+                    @Override public void onStage(int stageIndex, String stageName, int percent) {
+                        listener.onStageChanged(stageIndex, stageName, percent);
+                        fullLog.append("[").append(stageName).append("]\n");
+                    }
+                    @Override public void onLog(String line, boolean isError, boolean isWarning) {
+                        log(listener, fullLog, line, isError, isWarning);
+                    }
+                });
+            }
 
             // Stage 9: Verify output APK exists and is non-empty
             if (apkOut == null || !apkOut.exists() || apkOut.length() < 1024) {
@@ -172,7 +212,10 @@ public class ApkBuilder {
             log(listener, fullLog, "✓ APK VERIFIED: " + apkOut.getName() + " (" + (apkOut.length() / 1024) + " KB) in " + (duration / 1000.0) + "s", false, false);
             listener.onSuccess(apkOut, zipOut, duration, "Verified v1/v2/v3 signed APK ready to install.");
         } catch (Throwable e) {
-            fail(listener, fullLog, start, e.getClass().getSimpleName() + ": " + e.getMessage(), "LocalApkCompiler.java", 0);
+            Throwable root = LocalApkCompiler.unwrap(e);
+            String desc = LocalApkCompiler.describeThrowable(root);
+            log(listener, fullLog, LocalApkCompiler.stackTrace(root), true, false);
+            fail(listener, fullLog, start, desc, "LocalApkCompiler.java", 0);
         }
     }
 

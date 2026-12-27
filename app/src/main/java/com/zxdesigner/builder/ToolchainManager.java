@@ -132,6 +132,10 @@ public class ToolchainManager {
     }
 
     public List<String> extractAll(ExtractCallback cb) throws Exception {
+        return extractAll(cb, false);
+    }
+
+    public List<String> extractAll(ExtractCallback cb, boolean force) throws Exception {
         ToolchainManifest m = loadManifest();
         File root = getExtractedToolchainDir();
         List<String> extracted = new ArrayList<>();
@@ -141,8 +145,9 @@ public class ToolchainManager {
             if (out.getParentFile() != null && !out.getParentFile().exists()) {
                 out.getParentFile().mkdirs();
             }
-            if (!out.exists() || out.length() != t.sizeBytes) {
+            if (force || !out.exists() || out.length() != t.sizeBytes) {
                 if (out.exists()) {
+                    try { android.system.Os.chmod(out.getAbsolutePath(), 0644); } catch (Throwable ignored) {}
                     out.setWritable(true, true);
                 }
                 try (InputStream in = context.getAssets().open(t.path);

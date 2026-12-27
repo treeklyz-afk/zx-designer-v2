@@ -75,11 +75,10 @@ public class CreateAppDetailsActivity extends BaseZxActivity {
                 null, null));
         root.addView(UiKit.divider(this));
 
-        ScrollView scroll = new ScrollView(this);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        int p = ColorUtil.dp(this, 18);
-        body.setPadding(p, p, p, p);
+        int ph = com.zxdesigner.util.Responsive.padH(this);
+        body.setPadding(ph, ColorUtil.dp(this, 16), ph, ColorUtil.dp(this, 24));
 
         // App Icon picker card
         LinearLayout iconCard = UiKit.makeCard(this, true);
@@ -188,7 +187,7 @@ public class CreateAppDetailsActivity extends BaseZxActivity {
         navRow.setPadding(0, ColorUtil.dp(this, 10), 0, 0);
         body.addView(navRow);
 
-        scroll.addView(body);
+        ScrollView scroll = com.zxdesigner.util.Responsive.wrapScrollable(this, body);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
     }

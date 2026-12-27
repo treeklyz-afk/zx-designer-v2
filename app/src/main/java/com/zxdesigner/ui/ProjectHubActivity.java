@@ -2,7 +2,6 @@ package com.zxdesigner.ui;
 
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -32,7 +31,7 @@ import java.io.File;
 import java.util.List;
 
 /**
- * Clean Project Workspace Hub with Sketchware folder path (#600+), Logic Blocks,
+ * Bold Material 3 Project Workspace Hub with Sketchware folder path (#600+), Logic Blocks,
  * smart Missing Dependency banner, framework switcher, and prominent Build APK button.
  */
 public class ProjectHubActivity extends BaseZxActivity {
@@ -71,9 +70,9 @@ public class ProjectHubActivity extends BaseZxActivity {
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         int ph = Responsive.padH(this);
-        body.setPadding(ph, ColorUtil.dp(this, 14), ph, ColorUtil.dp(this, 24));
+        body.setPadding(ph, ColorUtil.dp(this, 14), ph, ColorUtil.dp(this, 26));
 
-        // Hero Workspace Card
+        // Bold Hero Workspace Card
         LinearLayout hero = UiKit.makeCard(this, true);
         LinearLayout badges = new LinearLayout(this);
         badges.setOrientation(LinearLayout.HORIZONTAL);
@@ -81,14 +80,18 @@ public class ProjectHubActivity extends BaseZxActivity {
         String fw = ZxProject.FRAMEWORK_JETPACK_COMPOSE.equals(project.projectFramework) ? "Compose" : "Native Java";
         TextView fwBadge = UiKit.badge(this, fw, UiKit.CYAN);
         LinearLayout.LayoutParams fbp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        fbp.leftMargin = ColorUtil.dp(this, 6);
+        fbp.leftMargin = ColorUtil.dp(this, 8);
         badges.addView(fwBadge, fbp);
         hero.addView(badges);
 
+        TextView heroTitle = UiKit.label(this, project.appName, 22f, Color.WHITE, true);
+        heroTitle.setPadding(0, ColorUtil.dp(this, 12), 0, ColorUtil.dp(this, 2));
+        hero.addView(heroTitle);
+
         TextView stats = UiKit.label(this,
                 project.activities.size() + " Screens • " + project.totalWidgetCount() + " Widgets • " + project.backend.displayLabel(),
-                12.5f, UiKit.TEXT_SECONDARY, false);
-        stats.setPadding(0, ColorUtil.dp(this, 8), 0, ColorUtil.dp(this, 12));
+                13f, UiKit.TEXT_SECONDARY, false);
+        stats.setPadding(0, 0, 0, ColorUtil.dp(this, 14));
         hero.addView(stats);
 
         TextView openCanvas = UiKit.primaryButton(this, "Open Visual Canvas", v -> {
@@ -108,16 +111,16 @@ public class ProjectHubActivity extends BaseZxActivity {
             LinearLayout depBanner = new LinearLayout(this);
             depBanner.setOrientation(LinearLayout.HORIZONTAL);
             depBanner.setGravity(Gravity.CENTER_VERTICAL);
-            int p = ColorUtil.dp(this, 12);
+            int p = ColorUtil.dp(this, 14);
             depBanner.setPadding(p, p, p, p);
-            depBanner.setBackground(ColorUtil.roundRect(Color.parseColor("#2A220E"), ColorUtil.dp(this, 12), ColorUtil.dp(this, 1), UiKit.AMBER));
+            depBanner.setBackground(ColorUtil.roundRect(Color.parseColor("#2A220E"), ColorUtil.dp(this, 16), ColorUtil.dp(this, 1), UiKit.AMBER));
             LinearLayout.LayoutParams dblp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            dblp.bottomMargin = ColorUtil.dp(this, 10);
+            dblp.bottomMargin = ColorUtil.dp(this, 12);
             depBanner.setLayoutParams(dblp);
             depBanner.setOnClickListener(v -> open(LibraryManagerActivity.class));
-            depBanner.addView(UiKit.label(this, "⚠ " + missing.size() + " recommended dependency(s) missing — tap to download/add", 12f, UiKit.AMBER, true),
+            depBanner.addView(UiKit.label(this, "⚠ " + missing.size() + " recommended dependency(s) missing — tap to add", 12.5f, UiKit.AMBER, true),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            depBanner.addView(UiKit.label(this, "Fix ›", 12f, UiKit.AMBER, true));
+            depBanner.addView(UiKit.label(this, "Fix ›", 13f, UiKit.AMBER, true));
             body.addView(depBanner);
         }
 
@@ -135,11 +138,11 @@ public class ProjectHubActivity extends BaseZxActivity {
 
         body.addView(UiKit.sectionLabel(this, "Integrations & Assets"));
         addRow(body, "Backend Manager", "Firebase, Supabase, REST (" + project.backend.displayLabel() + ")", "⚡", UiKit.ORANGE, () -> open(BackendManagerActivity.class));
-        addRow(body, "Library & Maven Manager", "Auto-detect, download JAR/Maven, AAR, SO (" + project.libraries.size() + ")", "◫", UiKit.AMBER, () -> open(LibraryManagerActivity.class));
-        addRow(body, "Screen & Asset Manager", "Images, icons, fonts, APIs & permissions", "🖼", UiKit.CYAN, () -> open(AssetManagerActivity.class));
+        addRow(body, "Library & Maven Manager", "Pre-bundled offline deps, Maven, AAR & SO (" + project.libraries.size() + ")", "◫", UiKit.AMBER, () -> open(LibraryManagerActivity.class));
+        addRow(body, "Screen & Asset Manager", "Images, 1,200 icons, fonts, APIs & permissions", "🖼", UiKit.CYAN, () -> open(AssetManagerActivity.class));
 
         body.addView(UiKit.sectionLabel(this, "Build & Release"));
-        addRow(body, "Generate APK", "9-stage build, logs, signing & verification", "🚀", UiKit.NEON, () -> open(BuildApkActivity.class));
+        addRow(body, "Generate APK (Auto-Fixer)", "9-stage build, ECJ 4.6.1, D8, logs & signing", "🚀", UiKit.NEON, () -> open(BuildApkActivity.class));
         addRow(body, "Diagnostics", "Validate nav, backend keys & arm64 toolchain", "✓", UiKit.NEON, () -> open(DiagnosticsActivity.class));
         addRow(body, "Export Source ZIP", "Gradle + GitHub Actions + offline zx_build.sh", "⤓", UiKit.TEXT_PRIMARY, this::exportZip);
 
@@ -175,22 +178,15 @@ public class ProjectHubActivity extends BaseZxActivity {
         c.setGravity(Gravity.CENTER_VERTICAL);
         c.setOnClickListener(v -> click.run());
 
-        TextView g = new TextView(this);
-        g.setText(glyph);
-        g.setGravity(Gravity.CENTER);
-        g.setTextSize(Responsive.safeSp(this, 15f));
-        g.setTypeface(Typeface.DEFAULT_BOLD);
-        g.setTextColor(color);
-        g.setBackground(ColorUtil.roundRect(Color.argb(32, Color.red(color), Color.green(color), Color.blue(color)), ColorUtil.dp(this, 10), 0, 0));
-        c.addView(g, new LinearLayout.LayoutParams(ColorUtil.dp(this, 38), ColorUtil.dp(this, 38)));
+        c.addView(UiKit.iconBadge(this, glyph, color, 46));
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(ColorUtil.dp(this, 12), 0, 0, 0);
-        col.addView(UiKit.label(this, title, 14f, Color.WHITE, true));
-        col.addView(UiKit.label(this, sub, 11.5f, UiKit.TEXT_SECONDARY, false));
+        col.setPadding(ColorUtil.dp(this, 14), 0, ColorUtil.dp(this, 6), 0);
+        col.addView(UiKit.label(this, title, 15.5f, Color.WHITE, true));
+        col.addView(UiKit.label(this, sub, 12f, UiKit.TEXT_SECONDARY, false));
         c.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        c.addView(UiKit.label(this, "›", 18f, UiKit.TEXT_MUTED, false));
+        c.addView(UiKit.label(this, "›", 22f, UiKit.TEXT_MUTED, false));
         parent.addView(c);
     }
 }

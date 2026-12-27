@@ -29,18 +29,17 @@ public class DiagnosticsActivity extends BaseZxActivity {
                 v -> UiKit.copyToClipboard(this, "Diagnostics Report", DiagnosticsEngine.toReportText(checks))));
         root.addView(UiKit.divider(this));
 
-        ScrollView scroll = new ScrollView(this);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        int p = ColorUtil.dp(this, 16);
-        body.setPadding(p, p, p, p);
+        int ph = com.zxdesigner.util.Responsive.padH(this);
+        body.setPadding(ph, ColorUtil.dp(this, 14), ph, ColorUtil.dp(this, 24));
 
         for (DiagnosticsEngine.CheckItem item : checks) {
             LinearLayout c = UiKit.makeCard(this, false);
             LinearLayout top = new LinearLayout(this);
             top.setOrientation(LinearLayout.HORIZONTAL);
             top.setGravity(Gravity.CENTER_VERTICAL);
-            top.addView(UiKit.label(this, item.title, 15f, Color.WHITE, true),
+            top.addView(UiKit.label(this, item.title, 15.5f, Color.WHITE, true),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             int badgeCol = "PASS".equals(item.status) ? UiKit.NEON
                     : "WARN".equals(item.status) ? UiKit.AMBER : UiKit.RED;
@@ -50,7 +49,7 @@ public class DiagnosticsActivity extends BaseZxActivity {
             body.addView(c);
         }
 
-        scroll.addView(body);
+        ScrollView scroll = com.zxdesigner.util.Responsive.wrapScrollable(this, body);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
     }

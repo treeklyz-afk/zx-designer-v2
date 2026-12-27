@@ -147,4 +147,10 @@ public class SettingsActivity extends BaseZxActivity {
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
     }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        com.zxdesigner.util.StoragePermissionHelper.handlePermissionResult(this, requestCode, grantResults, this::recreate);
+    }
 }

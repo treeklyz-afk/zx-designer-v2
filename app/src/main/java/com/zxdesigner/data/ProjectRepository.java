@@ -274,6 +274,9 @@ public class ProjectRepository {
         p.description = def.description;
         p.templateName = def.title;
         p.projectFramework = def.framework;
+        if (def.backendType != null && !def.backendType.isEmpty()) {
+            p.backend.type = def.backendType;
+        }
         p.globalTheme.primaryColor = def.primaryHex;
         p.globalTheme.buttonColor = def.primaryHex;
         p.globalTheme.accentColor = def.accentHex;

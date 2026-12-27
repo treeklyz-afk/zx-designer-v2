@@ -42,12 +42,11 @@ public class ApkSuccessActivity extends BaseZxActivity {
         root.addView(UiKit.makeTopBar(this, "APK Ready", "Signed & verified", null, null));
         root.addView(UiKit.divider(this));
 
-        ScrollView scroll = new ScrollView(this);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setGravity(Gravity.CENTER_HORIZONTAL);
-        int p = ColorUtil.dp(this, 24);
-        body.setPadding(p, p, p, p);
+        int p = com.zxdesigner.util.Responsive.padH(this);
+        body.setPadding(p, ColorUtil.dp(this, 24), p, ColorUtil.dp(this, 24));
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.ic_zx_launcher);
@@ -87,7 +86,7 @@ public class ApkSuccessActivity extends BaseZxActivity {
             if (zipFile != null && zipFile.exists()) UiKit.shareFile(this, zipFile, "application/zip", "Share Project ZIP");
         }));
 
-        scroll.addView(body);
+        ScrollView scroll = com.zxdesigner.util.Responsive.wrapScrollable(this, body);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
     }

@@ -67,9 +67,9 @@ public class AuthActivity extends BaseZxActivity {
         errorBanner = new TextView(this);
         errorBanner.setVisibility(View.GONE);
         errorBanner.setTextColor(UiKit.RED);
-        errorBanner.setTextSize(13f);
-        errorBanner.setBackground(ColorUtil.roundRect(Color.parseColor("#2B1114"), ColorUtil.dp(this, 10), ColorUtil.dp(this, 1), UiKit.RED));
-        int ep = ColorUtil.dp(this, 12);
+        errorBanner.setTextSize(Responsive.safeSp(this, 13.5f));
+        errorBanner.setBackground(ColorUtil.roundRect(Color.parseColor("#2B1114"), ColorUtil.dp(this, 12), ColorUtil.dp(this, 1), UiKit.RED));
+        int ep = ColorUtil.dp(this, 14);
         errorBanner.setPadding(ep, ep, ep, ep);
         LinearLayout.LayoutParams errLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         errLp.topMargin = ColorUtil.dp(this, 14);
@@ -87,9 +87,9 @@ public class AuthActivity extends BaseZxActivity {
         guest.setText("Skip & Continue as Guest");
         guest.setTextColor(UiKit.NEON);
         guest.setGravity(Gravity.CENTER);
-        guest.setTextSize(14f);
+        guest.setTextSize(Responsive.safeSp(this, 14.5f));
         guest.setTypeface(Typeface.DEFAULT_BOLD);
-        guest.setMinHeight(ColorUtil.dp(this, 48));
+        guest.setMinHeight(ColorUtil.dp(this, 50));
         guest.setOnClickListener(v -> {
             ZxApplication.get().auth().continueAsGuest();
             openHome();
@@ -106,10 +106,10 @@ public class AuthActivity extends BaseZxActivity {
         TextView t = new TextView(this);
         t.setText(label);
         t.setGravity(Gravity.CENTER);
-        t.setTextSize(13.5f);
+        t.setTextSize(Responsive.safeSp(this, 14f));
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setMinHeight(ColorUtil.dp(this, 42));
-        t.setPadding(ColorUtil.dp(this, 8), ColorUtil.dp(this, 8), ColorUtil.dp(this, 8), ColorUtil.dp(this, 8));
+        t.setMinHeight(ColorUtil.dp(this, 46));
+        t.setPadding(ColorUtil.dp(this, 10), ColorUtil.dp(this, 10), ColorUtil.dp(this, 10), ColorUtil.dp(this, 10));
         return t;
     }
 

@@ -63,21 +63,20 @@ public class ActivityManagerActivity extends BaseZxActivity {
                 }));
         root.addView(UiKit.divider(this));
 
-        ScrollView scroll = new ScrollView(this);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        int p = ColorUtil.dp(this, 16);
-        body.setPadding(p, p, p, p);
+        int ph = com.zxdesigner.util.Responsive.padH(this);
+        body.setPadding(ph, ColorUtil.dp(this, 14), ph, ColorUtil.dp(this, 24));
 
         body.addView(UiKit.primaryButton(this, "+ CREATE NEW ACTIVITY", v -> showCreateDialog()));
-        body.addView(UiKit.label(this, "Choose which screens to include. Login & Splash are optional.", 12f, UiKit.TEXT_SECONDARY, false));
+        body.addView(UiKit.label(this, "Choose which screens to include. Login & Splash are optional.", 12.5f, UiKit.TEXT_SECONDARY, false));
         body.addView(UiKit.sectionLabel(this, "Project Activities"));
 
         listContainer = new LinearLayout(this);
         listContainer.setOrientation(LinearLayout.VERTICAL);
         body.addView(listContainer);
 
-        scroll.addView(body);
+        ScrollView scroll = com.zxdesigner.util.Responsive.wrapScrollable(this, body);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         renderList();

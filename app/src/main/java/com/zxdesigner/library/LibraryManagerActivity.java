@@ -85,7 +85,7 @@ public class LibraryManagerActivity extends BaseZxActivity {
                         + "✓ Firebase Realtime DB 21.0.0 AAR\n"
                         + "✓ Material 3 Components 1.12.0 AAR\n"
                         + "✓ zx-widgets-1000.aar (1,056 widgets)\n"
-                        + "✓ zx-templates.jar (14 templates)",
+                        + "✓ zx-templates.jar (10 templates)",
                 12f, UiKit.TEXT_PRIMARY, false);
         bundledList.setPadding(0, ColorUtil.dp(this, 6), 0, 0);
         bundledCard.addView(bundledList);

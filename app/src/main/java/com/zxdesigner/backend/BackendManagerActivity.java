@@ -72,13 +72,12 @@ public class BackendManagerActivity extends BaseZxActivity {
                 }));
         root.addView(UiKit.divider(this));
 
-        ScrollView scroll = new ScrollView(this);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        int p = ColorUtil.dp(this, 16);
-        body.setPadding(p, p, p, p);
+        int ph = com.zxdesigner.util.Responsive.padH(this);
+        body.setPadding(ph, ColorUtil.dp(this, 14), ph, ColorUtil.dp(this, 24));
 
-        body.addView(UiKit.label(this, "Security: Never embed Firebase private credentials or Supabase service_role keys in generated APKs.", 11.5f, UiKit.AMBER, false));
+        body.addView(UiKit.label(this, "Security: Never embed Firebase private credentials or Supabase service_role keys in generated APKs.", 12f, UiKit.AMBER, false));
 
         body.addView(UiKit.sectionLabel(this, "Choose Backend"));
         addOptionCard(body, ZxBackendSpec.TYPE_NONE, "No Backend", "100% offline local app with zero cloud config");
@@ -89,7 +88,7 @@ public class BackendManagerActivity extends BaseZxActivity {
 
         statusBanner = new TextView(this);
         statusBanner.setVisibility(View.GONE);
-        statusBanner.setTextSize(12.5f);
+        statusBanner.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 12.5f));
         int sp = ColorUtil.dp(this, 12);
         statusBanner.setPadding(sp, sp, sp, sp);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -100,7 +99,7 @@ public class BackendManagerActivity extends BaseZxActivity {
         configArea.setOrientation(LinearLayout.VERTICAL);
         body.addView(configArea);
 
-        scroll.addView(body);
+        ScrollView scroll = com.zxdesigner.util.Responsive.wrapScrollable(this, body);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
         renderConfig();
@@ -159,8 +158,6 @@ public class BackendManagerActivity extends BaseZxActivity {
             card.addView(UiKit.sectionLabel(this, "Anon / Publishable Key"));
             card.addView(keyEt);
 
-            LinearLayout btns = new LinearLayout(this);
-            btns.setOrientation(LinearLayout.HORIZONTAL);
             TextView saveBtn = UiKit.secondaryButton(this, "Save Keys", v -> {
                 String u = urlEt.getText().toString().trim();
                 String k = keyEt.getText().toString().trim();
@@ -171,10 +168,6 @@ public class BackendManagerActivity extends BaseZxActivity {
                 save();
                 showStatus("✓ Saved safely (project-specific config).", true);
             });
-            LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            lp1.rightMargin = ColorUtil.dp(this, 8);
-            btns.addView(saveBtn, lp1);
-
             TextView testBtn = UiKit.primaryButton(this, "Test Connection", v -> {
                 String u = urlEt.getText().toString().trim();
                 String k = keyEt.getText().toString().trim();
@@ -188,7 +181,7 @@ public class BackendManagerActivity extends BaseZxActivity {
                     });
                 }).start();
             });
-            btns.addView(testBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f));
+            LinearLayout btns = UiKit.makeResponsivePair(this, saveBtn, testBtn, 1f, 1.25f);
             card.addView(btns);
 
             card.addView(UiKit.sectionLabel(this, "Enable Supabase Services"));

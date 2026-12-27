@@ -58,33 +58,33 @@ public class SplashActivity extends BaseZxActivity {
         TextView brand = new TextView(this);
         brand.setText("ZX DESIGNER");
         brand.setTextColor(Color.WHITE);
-        brand.setTextSize(28f);
+        brand.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 30f));
         brand.setTypeface(Typeface.DEFAULT_BOLD);
         brand.setLetterSpacing(0.14f);
-        brand.setPadding(0, ColorUtil.dp(this, 20), 0, ColorUtil.dp(this, 6));
+        brand.setPadding(0, ColorUtil.dp(this, 22), 0, ColorUtil.dp(this, 6));
         center.addView(brand);
 
         TextView sub = new TextView(this);
-        sub.setText("ANDROID NO-CODE STUDIO • V2");
+        sub.setText("ANDROID NO-CODE STUDIO • V2.4");
         sub.setTextColor(UiKit.NEON);
-        sub.setTextSize(11.5f);
+        sub.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 12f));
         sub.setTypeface(Typeface.DEFAULT_BOLD);
-        sub.setLetterSpacing(0.18f);
+        sub.setLetterSpacing(0.16f);
         center.addView(sub);
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progress.setMax(100);
         progress.setProgress(0);
         progress.getProgressDrawable().setColorFilter(UiKit.NEON, android.graphics.PorterDuff.Mode.SRC_IN);
-        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(ColorUtil.dp(this, 180), ColorUtil.dp(this, 6));
+        LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(ColorUtil.dp(this, 200), ColorUtil.dp(this, 8));
         pbLp.topMargin = ColorUtil.dp(this, 36);
         center.addView(progress, pbLp);
 
         TextView status = new TextView(this);
-        status.setText("Initializing designer engines...");
+        status.setText("Initializing designer & build engines...");
         status.setTextColor(UiKit.TEXT_MUTED);
-        status.setTextSize(12f);
-        status.setPadding(0, ColorUtil.dp(this, 10), 0, 0);
+        status.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 12.5f));
+        status.setPadding(0, ColorUtil.dp(this, 12), 0, 0);
         center.addView(status);
 
         root.addView(center, new FrameLayout.LayoutParams(

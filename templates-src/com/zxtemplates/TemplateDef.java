@@ -18,6 +18,7 @@ public class TemplateDef {
     public final boolean includeLogin;
     public final boolean includeSplash;
     public final String framework;
+    public String backendType = "NONE";
     public final List<String> requiredDeps = new ArrayList<String>();
     public final List<String[]> homeWidgets = new ArrayList<String[]>();
 
@@ -39,6 +40,8 @@ public class TemplateDef {
         this.includeSplash = includeSplash;
         this.framework = framework;
     }
+
+    public TemplateDef backend(String type) { this.backendType = type; return this; }
 
     public TemplateDef dep(String coord) { requiredDeps.add(coord); return this; }
 

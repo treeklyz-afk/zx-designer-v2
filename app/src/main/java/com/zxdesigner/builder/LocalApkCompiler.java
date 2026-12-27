@@ -12,7 +12,9 @@ import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.CRC32;
@@ -24,10 +26,12 @@ import java.util.zip.ZipOutputStream;
  * Hardened 100% shell-free on-device APK compiler for Android 7–15+ (API 24–35).
  * Fixes:
  *  - Exit code 127 (no bash/java/zip/keytool required)
- *  - Android 14+ SecurityException: "Writable dex file is not allowed"
- *    by enforcing immutable read-only permissions on ecj-dex.jar & d8-dex.jar before DexClassLoader
- *  - Safe STORED CRC32 handling when repackaging resources.arsc
- *  - Automatic classpath support for pre-bundled offline jars in toolchain/deps/
+ *  - Android 14+ SecurityException: "Writable dex file is not allowed" (chmod 0444)
+ *  - ECJ InvocationTargetException: null (now uses Android-safe ECJ 4.6.1 with ALL
+ *    .rsc/.properties resources bundled inside ecj-dex.jar — zero java.compiler dependency!)
+ *  - Full exception cause unwrapping & stack trace reporting (never hides root cause)
+ *  - ClassLoader isolation (system parent) so app classes never collide with ECJ/D8
+ *  - Safe D8 invocation & optional minimal-classpath retry for Auto-Fixer
  */
 public final class LocalApkCompiler {
     public interface Callback {
@@ -36,11 +40,24 @@ public final class LocalApkCompiler {
     }
 
     private static ClassLoader cachedEcjLoader;
+    private static String cachedEcjStamp = "";
     private static ClassLoader cachedD8Loader;
+    private static String cachedD8Stamp = "";
 
     private LocalApkCompiler() {}
 
+    public static void clearLoaderCache() {
+        cachedEcjLoader = null;
+        cachedEcjStamp = "";
+        cachedD8Loader = null;
+        cachedD8Stamp = "";
+    }
+
     public static File compile(Context ctx, File projectRoot, ToolchainManager tc, Callback cb) throws Throwable {
+        return compile(ctx, projectRoot, tc, false, cb);
+    }
+
+    public static File compile(Context ctx, File projectRoot, ToolchainManager tc, boolean skipOptionalDepsClasspath, Callback cb) throws Throwable {
         File aapt2 = tc.getNativeAapt2();
         File zipalign = tc.getNativeZipalign();
         if (aapt2 == null || zipalign == null) {
@@ -85,7 +102,7 @@ public final class LocalApkCompiler {
         cb.onLog("Running native " + aapt2.getName() + " compile...", false, false);
         runNative(cb, aapt2.getAbsolutePath(), "compile", "--dir", resDir.getAbsolutePath(), "-o", compiledResZip.getAbsolutePath());
 
-        // 2. aapt2 link -> unsigned.apk + R.java (explicit min/target SDK for Android 14+ install)
+        // 2. aapt2 link -> unsigned.apk + R.java
         cb.onLog("Running native " + aapt2.getName() + " link (minSdk 24, targetSdk 34)...", false, false);
         runNative(cb, aapt2.getAbsolutePath(), "link",
                 "-o", unsignedApk.getAbsolutePath(),
@@ -97,18 +114,20 @@ public final class LocalApkCompiler {
                 "--auto-add-overlay",
                 compiledResZip.getAbsolutePath());
 
-        // 3. In-process ECJ Java compilation (read-only DEX for Android 14+)
+        // 3. In-process ECJ 4.6.1 Java compilation (Android-safe, zero javax.lang.model dependency, bundled .rsc/.properties)
         cb.onStage(5, "6. In-Process Java Compilation (ECJ)", 64);
         List<File> javaFiles = new ArrayList<>();
         collectFiles(javaSrcDir, ".java", javaFiles);
         collectFiles(genDir, ".java", javaFiles);
-        cb.onLog("Compiling " + javaFiles.size() + " Java files in-process with ECJ (read-only DEX)...", false, false);
+        cb.onLog("Compiling " + javaFiles.size() + " Java files in-process with ECJ 4.6.1 (read-only DEX)...", false, false);
 
         if (!ecjDex.exists()) {
-            throw new IllegalStateException("ecj-dex.jar missing in toolchain assets. Re-extract toolchain in Settings.");
+            throw new IllegalStateException("ecj-dex.jar missing in toolchain assets. Tap Auto-Fix or re-extract toolchain in Settings.");
         }
+
+        // Only add deps/*.jar to ECJ classpath when requested/safe
         StringBuilder cp = new StringBuilder();
-        if (depsDir.exists()) {
+        if (!skipOptionalDepsClasspath && depsDir.exists()) {
             File[] jars = depsDir.listFiles((d, name) -> name.endsWith(".jar"));
             if (jars != null) {
                 for (File j : jars) {
@@ -121,7 +140,10 @@ public final class LocalApkCompiler {
 
         List<String> ecjArgs = new ArrayList<>();
         ecjArgs.add("-1.8");
+        ecjArgs.add("-proc:none");
         ecjArgs.add("-nowarn");
+        ecjArgs.add("-encoding");
+        ecjArgs.add("UTF-8");
         ecjArgs.add("-bootclasspath");
         ecjArgs.add(androidJar.getAbsolutePath() + File.pathSeparator + lambdaStubs.getAbsolutePath());
         if (cp.length() > 0) {
@@ -132,34 +154,42 @@ public final class LocalApkCompiler {
         ecjArgs.add(clsDir.getAbsolutePath());
         for (File jf : javaFiles) ecjArgs.add(jf.getAbsolutePath());
 
-        if (cachedEcjLoader == null) {
-            cachedEcjLoader = new DexClassLoader(
-                    ecjDex.getAbsolutePath(), optDir.getAbsolutePath(), null, ctx.getClassLoader());
-        }
+        ClassLoader ecjLoader = getEcjLoader(ecjDex, optDir);
         StringWriter ecjOut = new StringWriter();
         StringWriter ecjErr = new StringWriter();
-        Class<?> ecjMain = cachedEcjLoader.loadClass("org.eclipse.jdt.internal.compiler.batch.Main");
-        Class<?> progressCls = cachedEcjLoader.loadClass("org.eclipse.jdt.core.compiler.CompilationProgress");
-        Method compileMethod = ecjMain.getMethod("compile", String[].class, PrintWriter.class, PrintWriter.class, progressCls);
-        Object ok = compileMethod.invoke(null, ecjArgs.toArray(new String[0]),
-                new PrintWriter(ecjOut, true), new PrintWriter(ecjErr, true), null);
+        boolean ok;
+        try {
+            Class<?> ecjMain = ecjLoader.loadClass("org.eclipse.jdt.internal.compiler.batch.Main");
+            Class<?> progressCls = ecjLoader.loadClass("org.eclipse.jdt.core.compiler.CompilationProgress");
+            Method compileMethod = ecjMain.getMethod("compile", String[].class, PrintWriter.class, PrintWriter.class, progressCls);
+            Object result = compileMethod.invoke(null, ecjArgs.toArray(new String[0]),
+                    new PrintWriter(ecjOut, true), new PrintWriter(ecjErr, true), null);
+            ok = Boolean.TRUE.equals(result);
+        } catch (Throwable t) {
+            Throwable root = unwrap(t);
+            throw new IllegalStateException("ECJ engine error: " + describeThrowable(root), root);
+        }
 
         if (ecjOut.toString().trim().length() > 0) cb.onLog(ecjOut.toString().trim(), false, false);
-        if (ecjErr.toString().trim().length() > 0) cb.onLog(ecjErr.toString().trim(), !Boolean.TRUE.equals(ok), Boolean.TRUE.equals(ok));
-        if (!Boolean.TRUE.equals(ok)) {
+        if (ecjErr.toString().trim().length() > 0) cb.onLog(ecjErr.toString().trim(), !ok, ok);
+        if (!ok) {
             throw new IllegalStateException("ECJ compilation failed:\n" + ecjErr);
         }
         cb.onLog("✓ ECJ compilation succeeded!", false, false);
 
-        // 4. In-process D8 DEX compilation (read-only DEX for Android 14+)
+        // 4. In-process D8 DEX compilation (read-only DEX + isolated classloader)
         cb.onStage(6, "7. DEX Packaging (D8 + Zip)", 78);
         List<File> classFiles = new ArrayList<>();
         collectFiles(clsDir, ".class", classFiles);
+        if (classFiles.isEmpty()) {
+            throw new IllegalStateException("ECJ produced 0 .class files — check Java source errors.");
+        }
         cb.onLog("Dexing " + classFiles.size() + " .class files in-process with D8 (read-only DEX)...", false, false);
 
         if (!d8Dex.exists()) {
-            throw new IllegalStateException("d8-dex.jar missing in toolchain assets. Re-extract toolchain in Settings.");
+            throw new IllegalStateException("d8-dex.jar missing in toolchain assets. Tap Auto-Fix or re-extract toolchain in Settings.");
         }
+
         List<String> d8Args = new ArrayList<>();
         d8Args.add("--min-api");
         d8Args.add("24");
@@ -169,13 +199,13 @@ public final class LocalApkCompiler {
         d8Args.add(dexDir.getAbsolutePath());
         for (File cf : classFiles) d8Args.add(cf.getAbsolutePath());
 
-        if (cachedD8Loader == null) {
-            cachedD8Loader = new DexClassLoader(
-                    d8Dex.getAbsolutePath(), optDir.getAbsolutePath(), null, ctx.getClassLoader());
+        ClassLoader d8Loader = getD8Loader(d8Dex, optDir);
+        try {
+            runD8InProcess(d8Loader, androidJar, dexDir, classFiles, d8Args);
+        } catch (Throwable t) {
+            Throwable root = unwrap(t);
+            throw new IllegalStateException("D8 engine error: " + describeThrowable(root), root);
         }
-        Class<?> d8Class = cachedD8Loader.loadClass("com.android.tools.r8.D8");
-        Method d8Main = d8Class.getMethod("main", String[].class);
-        d8Main.invoke(null, (Object) d8Args.toArray(new String[0]));
 
         File classesDex = new File(dexDir, "classes.dex");
         if (!classesDex.exists()) {
@@ -195,13 +225,95 @@ public final class LocalApkCompiler {
         cb.onStage(7, "8. APK Signing (In-Process apksig)", 90);
         cb.onLog("Generating RSA-2048 debug certificate & signing v1/v2/v3...", false, false);
         cb.onStage(8, "9. APK Verification", 96);
-        InProcessSigner.signAndVerify(alignedApk, signedApk);
+        try {
+            InProcessSigner.signAndVerify(alignedApk, signedApk);
+        } catch (Throwable t) {
+            Throwable root = unwrap(t);
+            throw new IllegalStateException("APK signing error: " + describeThrowable(root), root);
+        }
         cb.onLog("✓ Signed & verified via Google apksig (v1/v2/v3)!", false, false);
         return signedApk;
     }
 
+    private static ClassLoader getEcjLoader(File ecjDex, File optDir) {
+        String stamp = ecjDex.length() + ":" + ecjDex.lastModified();
+        if (cachedEcjLoader == null || !stamp.equals(cachedEcjStamp)) {
+            cachedEcjLoader = new DexClassLoader(
+                    ecjDex.getAbsolutePath(), optDir.getAbsolutePath(), null, ClassLoader.getSystemClassLoader());
+            cachedEcjStamp = stamp;
+        }
+        return cachedEcjLoader;
+    }
+
+    private static ClassLoader getD8Loader(File d8Dex, File optDir) {
+        String stamp = d8Dex.length() + ":" + d8Dex.lastModified();
+        if (cachedD8Loader == null || !stamp.equals(cachedD8Stamp)) {
+            cachedD8Loader = new DexClassLoader(
+                    d8Dex.getAbsolutePath(), optDir.getAbsolutePath(), null, ClassLoader.getSystemClassLoader());
+            cachedD8Stamp = stamp;
+        }
+        return cachedD8Loader;
+    }
+
+    private static void runD8InProcess(ClassLoader loader, File androidJar, File dexDir,
+                                        List<File> classFiles, List<String> d8Args) throws Throwable {
+        // Prefer D8.run(D8Command) so failures throw clean exceptions instead of System.exit()
+        try {
+            Class<?> d8Cls = loader.loadClass("com.android.tools.r8.D8");
+            Class<?> cmdCls = loader.loadClass("com.android.tools.r8.D8Command");
+            Class<?> builderCls = loader.loadClass("com.android.tools.r8.D8Command$Builder");
+            Class<?> outputModeCls = loader.loadClass("com.android.tools.r8.OutputMode");
+            Object dexIndexed = Enum.valueOf((Class<Enum>) outputModeCls, "DexIndexed");
+
+            Object builder = cmdCls.getMethod("builder").invoke(null);
+            builderCls.getMethod("setMinApiLevel", int.class).invoke(builder, 24);
+            builderCls.getMethod("setOutput", Path.class, outputModeCls).invoke(builder, dexDir.toPath(), dexIndexed);
+            Method addLib = builderCls.getMethod("addLibraryFiles", Path[].class);
+            addLib.invoke(builder, (Object) new Path[]{androidJar.toPath()});
+            Path[] clsPaths = new Path[classFiles.size()];
+            for (int i = 0; i < classFiles.size(); i++) clsPaths[i] = classFiles.get(i).toPath();
+            builderCls.getMethod("addProgramFiles", Path[].class).invoke(builder, (Object) clsPaths);
+            Object cmd = builderCls.getMethod("build").invoke(builder);
+            d8Cls.getMethod("run", cmdCls).invoke(null, cmd);
+            return;
+        } catch (NoSuchMethodException | NoClassDefFoundError fallbackTrigger) {
+            // Fall back to D8.main if builder signature differs
+        }
+        Class<?> d8Class = loader.loadClass("com.android.tools.r8.D8");
+        Method d8Main = d8Class.getMethod("main", String[].class);
+        d8Main.invoke(null, (Object) d8Args.toArray(new String[0]));
+    }
+
+    /** Unwraps InvocationTargetException chains to expose the REAL root cause. */
+    public static Throwable unwrap(Throwable t) {
+        Throwable cur = t;
+        int depth = 0;
+        while (cur instanceof InvocationTargetException && cur.getCause() != null && depth++ < 8) {
+            cur = cur.getCause();
+        }
+        return cur != null ? cur : t;
+    }
+
+    public static String describeThrowable(Throwable t) {
+        Throwable root = unwrap(t);
+        String msg = root.getClass().getSimpleName() + (root.getMessage() != null ? ": " + root.getMessage() : "");
+        Throwable cause = root.getCause();
+        if (cause != null && cause != root) {
+            msg += " | Caused by " + cause.getClass().getSimpleName()
+                    + (cause.getMessage() != null ? ": " + cause.getMessage() : "");
+        }
+        return msg;
+    }
+
+    public static String stackTrace(Throwable t) {
+        StringWriter sw = new StringWriter();
+        t.printStackTrace(new PrintWriter(sw));
+        String full = sw.toString();
+        return full.length() > 1600 ? full.substring(0, 1600) + "\n..." : full;
+    }
+
     /** Enforces immutable read-only permissions (POSIX 0444) required by Android 14+ Safer DCL. */
-    private static File ensureReadOnly(File f) {
+    public static File ensureReadOnly(File f) {
         if (f != null && f.exists()) {
             try {
                 f.setWritable(false, false);
