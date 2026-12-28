@@ -137,11 +137,11 @@ public final class BackendCodeGenerator {
         }
 
         // Auto-wire Ads component & AD_ID permission
-        if (b.adsEnabled && b.adsProvider != null && !ZxBackendSpec.ADS_NONE.equals(b.adsProvider)) {
+        if (b.adsEnabled && ZxBackendSpec.ADS_ADMOB.equals(b.adsProvider)) {
             ensurePermission(project, "android.permission.ACCESS_NETWORK_STATE");
             ensurePermission(project, "com.google.android.gms.permission.AD_ID");
             project.components.add(new ZxComponentSpec("AdsSDK", "ads",
-                    "Auto: " + b.adsProvider + (b.adsTestMode ? " (Test Mode)" : " (Live)") + " Banner/Interstitial/Rewarded", "#FFD740"));
+                    "Auto: Google AdMob " + (b.adsTestMode ? "(Test Mode)" : "(Live)") + " Banner/Interstitial/Rewarded", "#FFD740"));
         }
 
         // Auto-wire Material 3 component
@@ -222,13 +222,11 @@ public final class BackendCodeGenerator {
             s.summaryLine = "Local offline mode — ZxUiHelper includes dialogs, prefs & local auth";
         }
 
-        if (b.adsEnabled && b.adsProvider != null && !ZxBackendSpec.ADS_NONE.equals(b.adsProvider)) {
+        if (b.adsEnabled && ZxBackendSpec.ADS_ADMOB.equals(b.adsProvider)) {
             s.helperFiles.add("ZxAdsHelper.java");
             s.autoPermissions.add("AD_ID");
             s.autoComponents.add("ads(" + b.adsProvider + ")");
-            if (ZxBackendSpec.ADS_ADMOB.equals(b.adsProvider)) s.autoGradleDeps.add("com.google.android.gms:play-services-ads:23.6.0");
-            else if (ZxBackendSpec.ADS_UNITY.equals(b.adsProvider)) s.autoGradleDeps.add("com.unity3d.ads:unity-ads:4.12.5");
-            else if (ZxBackendSpec.ADS_APPLOVIN.equals(b.adsProvider)) s.autoGradleDeps.add("com.applovin:applovin-sdk:13.0.1");
+            s.autoGradleDeps.add("com.google.android.gms:play-services-ads:25.6.0");
         }
         if (b.material3Enabled) {
             s.autoComponents.add("material3");
@@ -271,7 +269,7 @@ public final class BackendCodeGenerator {
             writeText(new File(javaDir, "ZxServiceHelper.java"), buildOtherServiceHelperJava(pkg, b));
             created.add("ZxServiceHelper.java");
         }
-        if (b.adsEnabled && b.adsProvider != null && !ZxBackendSpec.ADS_NONE.equals(b.adsProvider)) {
+        if (b.adsEnabled && ZxBackendSpec.ADS_ADMOB.equals(b.adsProvider)) {
             writeText(new File(javaDir, "ZxAdsHelper.java"), buildAdsHelperJava(pkg, b));
             created.add("ZxAdsHelper.java");
         }
@@ -295,7 +293,8 @@ public final class BackendCodeGenerator {
     }
 
     private static void copySafeFirebaseJson(ZxBackendSpec b, File appDir, File assetsDir) {
-        if (b == null || b.firebaseJsonPath == null || b.firebaseJsonPath.trim().isEmpty()) return;
+        if (b == null || !b.firebaseValidated || b.firebasePackageName == null || b.firebasePackageName.trim().isEmpty()
+                || b.firebaseJsonPath == null || b.firebaseJsonPath.trim().isEmpty()) return;
         File src = new File(b.firebaseJsonPath);
         if (!src.exists() || !src.isFile() || src.length() > 1024 * 1024) return;
         try {
@@ -305,6 +304,7 @@ public final class BackendCodeGenerator {
             if (text.contains("private_key") || text.contains("service_account")) {
                 return;
             }
+            if (!BackendValidator.validateFirebaseJson(text, b.firebasePackageName).ok) return;
             if (assetsDir != null) {
                 if (!assetsDir.exists()) assetsDir.mkdirs();
                 writeBytes(new File(assetsDir, "google-services.json"), data);
@@ -338,15 +338,9 @@ public final class BackendCodeGenerator {
             sb.append("    implementation 'com.squareup.okhttp3:okhttp:4.12.0'\n");
             sb.append("    implementation 'com.google.code.gson:gson:2.11.0'\n");
         }
-        if (b.adsEnabled && b.adsProvider != null && !ZxBackendSpec.ADS_NONE.equals(b.adsProvider)) {
-            sb.append("    // Auto-added by ZX Designer Ads Manager (" + b.adsProvider + ")\n");
-            if (ZxBackendSpec.ADS_ADMOB.equals(b.adsProvider)) {
-                sb.append("    implementation 'com.google.android.gms:play-services-ads:23.6.0'\n");
-            } else if (ZxBackendSpec.ADS_UNITY.equals(b.adsProvider)) {
-                sb.append("    implementation 'com.unity3d.ads:unity-ads:4.12.5'\n");
-            } else if (ZxBackendSpec.ADS_APPLOVIN.equals(b.adsProvider)) {
-                sb.append("    implementation 'com.applovin:applovin-sdk:13.0.1'\n");
-            }
+        if (b.adsEnabled && ZxBackendSpec.ADS_ADMOB.equals(b.adsProvider)) {
+            sb.append("    // Official Google Mobile Ads SDK (Google AdMob)\n");
+            sb.append("    implementation 'com.google.android.gms:play-services-ads:25.6.0'\n");
         }
         if (b.material3Enabled) {
             sb.append("    // Auto-added by ZX Designer Material 3 component\n");
@@ -635,6 +629,14 @@ public final class BackendCodeGenerator {
                 + "    }\n\n"
                 + "    public static void httpRequest(final Activity act, final String method, final String urlStr,\n"
                 + "            final String jsonBody, final String authHeader, final String authValue, final ResultCallback cb) {\n"
+                + "        httpRequestWithHeadersAndContentType(act, method, urlStr, jsonBody, authHeader, authValue, null, null, \"application/json\", cb);\n"
+                + "    }\n\n"
+                + "    public static void httpRequestWithHeaders(final Activity act, final String method, final String urlStr,\n"
+                + "            final String body, final String header1, final String value1, final String header2, final String value2, final ResultCallback cb) {\n"
+                + "        httpRequestWithHeadersAndContentType(act, method, urlStr, body, header1, value1, header2, value2, \"application/json\", cb);\n"
+                + "    }\n\n"
+                + "    public static void httpRequestWithHeadersAndContentType(final Activity act, final String method, final String urlStr,\n"
+                + "            final String body, final String header1, final String value1, final String header2, final String value2, final String contentType, final ResultCallback cb) {\n"
                 + "        new Thread(new Runnable() {\n"
                 + "            @Override public void run() {\n"
                 + "                HttpURLConnection c = null;\n"
@@ -643,14 +645,13 @@ public final class BackendCodeGenerator {
                 + "                    c.setRequestMethod(method);\n"
                 + "                    c.setConnectTimeout(10000);\n"
                 + "                    c.setReadTimeout(12000);\n"
-                + "                    if (authHeader != null && !authHeader.isEmpty() && authValue != null && !authValue.isEmpty()) {\n"
-                + "                        c.setRequestProperty(authHeader, authValue);\n"
-                + "                    }\n"
-                + "                    if (jsonBody != null && !jsonBody.isEmpty() && (\"POST\".equals(method) || \"PUT\".equals(method) || \"PATCH\".equals(method))) {\n"
+                + "                    if (header1 != null && !header1.isEmpty() && value1 != null && !value1.isEmpty()) c.setRequestProperty(header1, value1);\n"
+                + "                    if (header2 != null && !header2.isEmpty() && value2 != null && !value2.isEmpty()) c.setRequestProperty(header2, value2);\n"
+                + "                    if (body != null && !body.isEmpty() && (\"POST\".equals(method) || \"PUT\".equals(method) || \"PATCH\".equals(method))) {\n"
                 + "                        c.setDoOutput(true);\n"
-                + "                        c.setRequestProperty(\"Content-Type\", \"application/json\");\n"
+                + "                        c.setRequestProperty(\"Content-Type\", contentType == null ? \"application/json\" : contentType);\n"
                 + "                        OutputStream os = c.getOutputStream();\n"
-                + "                        os.write(jsonBody.getBytes(\"UTF-8\"));\n"
+                + "                        os.write(body.getBytes(\"UTF-8\"));\n"
                 + "                        os.close();\n"
                 + "                    }\n"
                 + "                    final int code = c.getResponseCode();\n"
@@ -662,10 +663,10 @@ public final class BackendCodeGenerator {
                 + "                        while ((line = br.readLine()) != null) sb.append(line);\n"
                 + "                        br.close();\n"
                 + "                    }\n"
-                + "                    final String body = sb.toString();\n"
+                + "                    final String responseBody = sb.toString();\n"
                 + "                    final boolean ok = code >= 200 && code < 300;\n"
                 + "                    new Handler(Looper.getMainLooper()).post(new Runnable() {\n"
-                + "                        @Override public void run() { if (cb != null) cb.onResult(ok, body.isEmpty() ? \"HTTP \" + code : body); }\n"
+                + "                        @Override public void run() { if (cb != null) cb.onResult(ok, responseBody.isEmpty() ? \"HTTP \" + code : responseBody); }\n"
                 + "                    });\n"
                 + "                } catch (final Exception ex) {\n"
                 + "                    new Handler(Looper.getMainLooper()).post(new Runnable() {\n"
@@ -782,18 +783,41 @@ public final class BackendCodeGenerator {
 
     private static String buildAdsHelperJava(String pkg, ZxBackendSpec b) {
         String provider = b.adsProvider == null ? ZxBackendSpec.ADS_ADMOB : b.adsProvider;
+        if (!ZxBackendSpec.ADS_ADMOB.equals(provider)) {
+            return "package " + pkg + ";\n\n"
+                    + "import android.app.Activity;\nimport android.content.Context;\nimport android.view.ViewGroup;\nimport android.widget.Toast;\n\n"
+                    + "/** This provider is not implemented by ZX Designer yet. Select Google AdMob in Backend Manager. */\n"
+                    + "public final class ZxAdsHelper { private ZxAdsHelper() {}\n"
+                    + " public static void init(Activity a) { unsupported(a); }\n"
+                    + " public static void attachBanner(Activity a, ViewGroup v) { unsupported(a); }\n"
+                    + " public static android.view.View createBannerView(Context c) { return new android.view.View(c); }\n"
+                    + " public static void showInterstitial(Activity a) { unsupported(a); }\n"
+                    + " public static void showRewarded(Activity a, Runnable r) { unsupported(a); }\n"
+                    + " private static void unsupported(Activity a) { if (a != null) Toast.makeText(a, \"This ads provider is not supported. Choose AdMob.\", Toast.LENGTH_LONG).show(); }\n}\n";
+        }
         return "package " + pkg + ";\n\n"
                 + "import android.app.Activity;\n"
+                + "import android.content.Context;\n"
                 + "import android.graphics.Color;\n"
-                + "import android.graphics.Typeface;\n"
-                + "import android.graphics.drawable.GradientDrawable;\n"
-                + "import android.view.Gravity;\n"
                 + "import android.view.ViewGroup;\n"
-                + "import android.widget.LinearLayout;\n"
-                + "import android.widget.TextView;\n\n"
+                + "import android.widget.FrameLayout;\n"
+                + "import android.widget.Toast;\n"
+                + "import com.google.android.gms.ads.AdError;\n"
+                + "import com.google.android.gms.ads.AdRequest;\n"
+                + "import com.google.android.gms.ads.AdSize;\n"
+                + "import com.google.android.gms.ads.AdView;\n"
+                + "import com.google.android.gms.ads.FullScreenContentCallback;\n"
+                + "import com.google.android.gms.ads.LoadAdError;\n"
+                + "import com.google.android.gms.ads.MobileAds;\n"
+                + "import com.google.android.gms.ads.initialization.InitializationStatus;\n"
+                + "import com.google.android.gms.ads.interstitial.InterstitialAd;\n"
+                + "import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;\n"
+                + "import com.google.android.gms.ads.rewarded.RewardedAd;\n"
+                + "import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;\n"
+                + "import com.google.android.gms.ads.OnUserEarnedRewardListener;\n\n"
                 + "/**\n"
-                + " * Auto-generated by ZX Designer v3.0.1-alpha — Ads Helper (" + esc(provider) + ").\n"
-                + " * Compiles cleanly on-device with ECJ 4.6.1; Gradle adds official SDK for release builds.\n"
+                + " * Auto-generated AdMob integration. Gradle builds package the official Google Mobile Ads SDK.\n"
+                + " * Development mode always uses Google's official test App ID and test ad-unit IDs.\n"
                 + " */\n"
                 + "public final class ZxAdsHelper {\n"
                 + "    public static final String PROVIDER = \"" + esc(provider) + "\";\n"
@@ -801,38 +825,79 @@ public final class BackendCodeGenerator {
                 + "    public static final String BANNER_UNIT_ID = \"" + esc(b.admobBannerId) + "\";\n"
                 + "    public static final String INTERSTITIAL_UNIT_ID = \"" + esc(b.admobInterstitialId) + "\";\n"
                 + "    public static final String REWARDED_UNIT_ID = \"" + esc(b.admobRewardedId) + "\";\n"
-                + "    public static final String UNITY_GAME_ID = \"" + esc(b.unityGameId) + "\";\n"
-                + "    public static final String APPLOVIN_KEY = \"" + esc(b.applovinSdkKey) + "\";\n"
                 + "    public static final boolean TEST_MODE = " + b.adsTestMode + ";\n\n"
+                + "    private static final String TEST_BANNER_ID = \"ca-app-pub-3940256099942544/9214589741\";\n"
+                + "    private static final String TEST_INTERSTITIAL_ID = \"ca-app-pub-3940256099942544/1033173712\";\n"
+                + "    private static final String TEST_REWARDED_ID = \"ca-app-pub-3940256099942544/5224354917\";\n"
+                + "    private static volatile boolean initialized;\n"
+                + "    private static InterstitialAd interstitialAd;\n"
+                + "    private static boolean interstitialLoading;\n"
+                + "    private static RewardedAd rewardedAd;\n"
+                + "    private static boolean rewardedLoading;\n\n"
                 + "    private ZxAdsHelper() {}\n\n"
-                + "    public static void init(Activity act) {\n"
-                + "        // Gradle/Android Studio builds link the real " + esc(provider) + " SDK automatically.\n"
+                + "    private static String bannerId() { return TEST_MODE ? TEST_BANNER_ID : BANNER_UNIT_ID; }\n"
+                + "    private static String interstitialId() { return TEST_MODE ? TEST_INTERSTITIAL_ID : INTERSTITIAL_UNIT_ID; }\n"
+                + "    private static String rewardedId() { return TEST_MODE ? TEST_REWARDED_ID : REWARDED_UNIT_ID; }\n\n"
+                + "    public static synchronized void init(final Activity act) {\n"
+                + "        if (act == null || act.isFinishing()) return;\n"
+                + "        if (initialized) { loadInterstitial(act); loadRewarded(act); return; }\n"
+                + "        initialized = true;\n"
+                + "        MobileAds.initialize(act.getApplicationContext(), new com.google.android.gms.ads.initialization.OnInitializationCompleteListener() {\n"
+                + "            @Override public void onInitializationComplete(InitializationStatus status) {\n"
+                + "                loadInterstitial(act); loadRewarded(act);\n"
+                + "            }\n"
+                + "        });\n"
                 + "    }\n\n"
                 + "    public static void attachBanner(Activity act, ViewGroup container) {\n"
                 + "        if (act == null || container == null) return;\n"
-                + "        float d = act.getResources().getDisplayMetrics().density;\n"
-                + "        TextView banner = new TextView(act);\n"
-                + "        banner.setText(\"AD • \" + PROVIDER + (TEST_MODE ? \" TEST BANNER\" : \" BANNER\"));\n"
-                + "        banner.setGravity(Gravity.CENTER);\n"
-                + "        banner.setTextColor(Color.parseColor(\"#FFD740\"));\n"
-                + "        banner.setTextSize(12f);\n"
-                + "        banner.setTypeface(Typeface.DEFAULT_BOLD);\n"
-                + "        GradientDrawable bg = new GradientDrawable();\n"
-                + "        bg.setColor(Color.parseColor(\"#1B1607\"));\n"
-                + "        bg.setCornerRadius(10 * d);\n"
-                + "        bg.setStroke((int) d, Color.parseColor(\"#FFD740\"));\n"
-                + "        banner.setBackground(bg);\n"
-                + "        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (50 * d));\n"
-                + "        lp.setMargins(0, (int) (8 * d), 0, (int) (8 * d));\n"
-                + "        container.addView(banner, lp);\n"
+                + "        init(act);\n"
+                + "        container.addView(createBannerView(act), new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));\n"
                 + "    }\n\n"
-                + "    public static void showInterstitial(Activity act) {\n"
-                + "        ZxUiHelper.showDialog(act, PROVIDER + \" Interstitial\",\n"
-                + "                TEST_MODE ? \"Test interstitial ad slot ready (\" + INTERSTITIAL_UNIT_ID + \").\" : \"Showing live interstitial ad.\", \"Close\", null);\n"
+                + "    public static AdView createBannerView(Context context) {\n"
+                + "        AdView view = new AdView(context);\n"
+                + "        view.setAdUnitId(bannerId());\n"
+                + "        int widthDp = Math.max(1, Math.round(context.getResources().getDisplayMetrics().widthPixels / context.getResources().getDisplayMetrics().density));\n"
+                + "        view.setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp));\n"
+                + "        view.loadAd(new AdRequest.Builder().build());\n"
+                + "        return view;\n"
                 + "    }\n\n"
-                + "    public static void showRewarded(Activity act, final Runnable onReward) {\n"
-                + "        ZxUiHelper.showConfirmDialog(act, PROVIDER + \" Rewarded Ad\",\n"
-                + "                TEST_MODE ? \"Simulated rewarded ad — tap Claim Reward to test.\" : \"Watch ad to earn reward.\", \"Claim Reward\", \"Skip\", onReward, null);\n"
+                + "    private static synchronized void loadInterstitial(final Activity act) {\n"
+                + "        if (act == null || act.isFinishing() || interstitialLoading || interstitialAd != null) return;\n"
+                + "        interstitialLoading = true;\n"
+                + "        InterstitialAd.load(act, interstitialId(), new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {\n"
+                + "            @Override public void onAdLoaded(InterstitialAd ad) { interstitialAd = ad; interstitialLoading = false; }\n"
+                + "            @Override public void onAdFailedToLoad(LoadAdError error) { interstitialAd = null; interstitialLoading = false; android.util.Log.w(\"ZXAds\", error.getMessage()); }\n"
+                + "        });\n"
+                + "    }\n\n"
+                + "    private static synchronized void loadRewarded(final Activity act) {\n"
+                + "        if (act == null || act.isFinishing() || rewardedLoading || rewardedAd != null) return;\n"
+                + "        rewardedLoading = true;\n"
+                + "        RewardedAd.load(act, rewardedId(), new AdRequest.Builder().build(), new RewardedAdLoadCallback() {\n"
+                + "            @Override public void onAdLoaded(RewardedAd ad) { rewardedAd = ad; rewardedLoading = false; }\n"
+                + "            @Override public void onAdFailedToLoad(LoadAdError error) { rewardedAd = null; rewardedLoading = false; android.util.Log.w(\"ZXAds\", error.getMessage()); }\n"
+                + "        });\n"
+                + "    }\n\n"
+                + "    public static void showInterstitial(final Activity act) {\n"
+                + "        if (act == null || act.isFinishing()) return;\n"
+                + "        final InterstitialAd ad = interstitialAd;\n"
+                + "        if (ad == null) { loadInterstitial(act); Toast.makeText(act, \"Ad is loading. Try again shortly.\", Toast.LENGTH_SHORT).show(); return; }\n"
+                + "        interstitialAd = null;\n"
+                + "        ad.setFullScreenContentCallback(new FullScreenContentCallback() {\n"
+                + "            @Override public void onAdDismissedFullScreenContent() { loadInterstitial(act); }\n"
+                + "            @Override public void onAdFailedToShowFullScreenContent(AdError error) { android.util.Log.w(\"ZXAds\", error.getMessage()); loadInterstitial(act); }\n"
+                + "        });\n"
+                + "        ad.show(act);\n"
+                + "    }\n\n"
+                + "    public static void showRewarded(final Activity act, final Runnable onReward) {\n"
+                + "        if (act == null || act.isFinishing()) return;\n"
+                + "        final RewardedAd ad = rewardedAd;\n"
+                + "        if (ad == null) { loadRewarded(act); Toast.makeText(act, \"Rewarded ad is loading. Try again shortly.\", Toast.LENGTH_SHORT).show(); return; }\n"
+                + "        rewardedAd = null;\n"
+                + "        ad.setFullScreenContentCallback(new FullScreenContentCallback() {\n"
+                + "            @Override public void onAdDismissedFullScreenContent() { loadRewarded(act); }\n"
+                + "            @Override public void onAdFailedToShowFullScreenContent(AdError error) { android.util.Log.w(\"ZXAds\", error.getMessage()); loadRewarded(act); }\n"
+                + "        });\n"
+                + "        ad.show(act, new OnUserEarnedRewardListener() { @Override public void onUserEarnedReward(com.google.android.gms.ads.rewarded.RewardItem reward) { if (onReward != null) onReward.run(); } });\n"
                 + "    }\n"
                 + "}\n";
     }
@@ -842,6 +907,7 @@ public final class BackendCodeGenerator {
                 + "import android.app.Activity;\n"
                 + "import android.content.Context;\n"
                 + "import android.content.SharedPreferences;\n"
+                + "import android.net.Uri;\n"
                 + "import java.io.BufferedReader;\n"
                 + "import java.io.InputStream;\n"
                 + "import java.io.InputStreamReader;\n"
@@ -874,10 +940,15 @@ public final class BackendCodeGenerator {
                 + "                cachedDbUrl = pi.optString(\"firebase_url\", \"\");\n"
                 + "            }\n"
                 + "            JSONArray clients = root.optJSONArray(\"client\");\n"
-                + "            if (clients != null && clients.length() > 0) {\n"
-                + "                JSONArray keys = clients.getJSONObject(0).optJSONArray(\"api_key\");\n"
-                + "                if (keys != null && keys.length() > 0) {\n"
-                + "                    cachedApiKey = keys.getJSONObject(0).optString(\"current_key\", \"\");\n"
+                + "            if (clients != null) {\n"
+                + "                for (int i = 0; i < clients.length(); i++) {\n"
+                + "                    JSONObject client = clients.optJSONObject(i);\n"
+                + "                    JSONObject info = client == null ? null : client.optJSONObject(\"client_info\");\n"
+                + "                    JSONObject androidInfo = info == null ? null : info.optJSONObject(\"android_client_info\");\n"
+                + "                    if (androidInfo == null || !\"" + esc(pkg) + "\".equals(androidInfo.optString(\"package_name\", \"\"))) continue;\n"
+                + "                    JSONArray keys = client.optJSONArray(\"api_key\");\n"
+                + "                    if (keys != null && keys.length() > 0) cachedApiKey = keys.optJSONObject(0).optString(\"current_key\", \"\");\n"
+                + "                    break;\n"
                 + "                }\n"
                 + "            }\n"
                 + "        } catch (Exception ignored) {}\n"
@@ -947,6 +1018,8 @@ public final class BackendCodeGenerator {
                 + "            JSONObject o = new JSONObject(json);\n"
                 + "            ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()\n"
                 + "                    .putString(\"idToken\", o.optString(\"idToken\", \"\"))\n"
+                + "                    .putString(\"refreshToken\", o.optString(\"refreshToken\", \"\"))\n"
+                + "                    .putLong(\"expiresAt\", System.currentTimeMillis() + Math.max(0L, o.optLong(\"expiresIn\", 3600L) - 60L) * 1000L)\n"
                 + "                    .putString(\"uid\", o.optString(\"localId\", \"\"))\n"
                 + "                    .putString(\"email\", o.optString(\"email\", \"\"))\n"
                 + "                    .apply();\n"
@@ -964,31 +1037,67 @@ public final class BackendCodeGenerator {
                 + "    public static boolean isLoggedIn(Context ctx) {\n"
                 + "        return !getUid(ctx).isEmpty();\n"
                 + "    }\n\n"
+                + "    private interface TokenCallback { void onToken(boolean ok, String token); }\n\n"
+                + "    private static void withFreshIdToken(final Activity act, final TokenCallback cb) {\n"
+                + "        SharedPreferences prefs = act.getSharedPreferences(PREF, Context.MODE_PRIVATE);\n"
+                + "        final String token = prefs.getString(\"idToken\", \"\");\n"
+                + "        if (token.isEmpty()) { cb.onToken(true, \"\"); return; }\n"
+                + "        if (prefs.getLong(\"expiresAt\", 0L) > System.currentTimeMillis() + 30000L) { cb.onToken(true, token); return; }\n"
+                + "        final String refresh = prefs.getString(\"refreshToken\", \"\");\n"
+                + "        if (refresh.isEmpty() || cachedApiKey.isEmpty()) { cb.onToken(false, \"Firebase session expired; sign in again.\"); return; }\n"
+                + "        String body = \"grant_type=refresh_token&refresh_token=\" + Uri.encode(refresh);\n"
+                + "        ZxUiHelper.httpRequestWithHeadersAndContentType(act, \"POST\", \"https://securetoken.googleapis.com/v1/token?key=\" + cachedApiKey, body, null, null, null, null, \"application/x-www-form-urlencoded\", new ZxUiHelper.ResultCallback() {\n"
+                + "            @Override public void onResult(boolean ok, String response) {\n"
+                + "                if (!ok) { cb.onToken(false, \"Firebase session refresh failed; sign in again. \" + response); return; }\n"
+                + "                try {\n"
+                + "                    JSONObject o = new JSONObject(response);\n"
+                + "                    String fresh = o.optString(\"id_token\", \"\");\n"
+                + "                    String nextRefresh = o.optString(\"refresh_token\", refresh);\n"
+                + "                    long seconds = Long.parseLong(o.optString(\"expires_in\", \"3600\"));\n"
+                + "                    if (fresh.isEmpty()) { cb.onToken(false, \"Firebase returned no refreshed ID token.\"); return; }\n"
+                + "                    act.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(\"idToken\", fresh).putString(\"refreshToken\", nextRefresh).putLong(\"expiresAt\", System.currentTimeMillis() + Math.max(0L, seconds - 60L) * 1000L).apply();\n"
+                + "                    cb.onToken(true, fresh);\n"
+                + "                } catch (Exception e) { cb.onToken(false, \"Could not read refreshed Firebase session: \" + e.getMessage()); }\n"
+                + "            }\n"
+                + "        });\n"
+                + "    }\n\n"
+                + "    private static void firebaseRequest(final Activity act, final String method, final String url, final String body, final boolean realtimeDb, final ZxUiHelper.ResultCallback cb) {\n"
+                + "        withFreshIdToken(act, new TokenCallback() {\n"
+                + "            @Override public void onToken(boolean ok, String token) {\n"
+                + "                if (!ok) { if (cb != null) cb.onResult(false, token); return; }\n"
+                + "                String requestUrl = url;\n"
+                + "                String authHeader = null, authValue = null;\n"
+                + "                if (realtimeDb && !token.isEmpty()) requestUrl += (requestUrl.contains(\"?\") ? \"&auth=\" : \"?auth=\") + Uri.encode(token);\n"
+                + "                else if (!realtimeDb && !token.isEmpty()) { authHeader = \"Authorization\"; authValue = \"Bearer \" + token; }\n"
+                + "                ZxUiHelper.httpRequest(act, method, requestUrl, body, authHeader, authValue, cb);\n"
+                + "            }\n"
+                + "        });\n"
+                + "    }\n\n"
                 + "    public static void dbPush(Activity act, String path, String jsonValue, ZxUiHelper.ResultCallback cb) {\n"
                 + "        String base = dbBaseUrl(act);\n"
                 + "        if (base.isEmpty()) { if (cb != null) cb.onResult(false, \"Firebase DB URL missing\"); return; }\n"
-                + "        ZxUiHelper.httpRequest(act, \"POST\", base + \"/\" + path + \".json\", jsonValue, null, null, cb);\n"
+                + "        firebaseRequest(act, \"POST\", base + \"/\" + path + \".json\", jsonValue, true, cb);\n"
                 + "    }\n\n"
                 + "    public static void dbSet(Activity act, String path, String jsonValue, ZxUiHelper.ResultCallback cb) {\n"
                 + "        String base = dbBaseUrl(act);\n"
                 + "        if (base.isEmpty()) { if (cb != null) cb.onResult(false, \"Firebase DB URL missing\"); return; }\n"
-                + "        ZxUiHelper.httpRequest(act, \"PUT\", base + \"/\" + path + \".json\", jsonValue, null, null, cb);\n"
+                + "        firebaseRequest(act, \"PUT\", base + \"/\" + path + \".json\", jsonValue, true, cb);\n"
                 + "    }\n\n"
                 + "    public static void dbRead(Activity act, String path, ZxUiHelper.ResultCallback cb) {\n"
                 + "        String base = dbBaseUrl(act);\n"
                 + "        if (base.isEmpty()) { if (cb != null) cb.onResult(false, \"Firebase DB URL missing\"); return; }\n"
-                + "        ZxUiHelper.httpRequest(act, \"GET\", base + \"/\" + path + \".json\", null, null, null, cb);\n"
+                + "        firebaseRequest(act, \"GET\", base + \"/\" + path + \".json\", null, true, cb);\n"
                 + "    }\n\n"
                 + "    public static void dbDelete(Activity act, String path, ZxUiHelper.ResultCallback cb) {\n"
                 + "        String base = dbBaseUrl(act);\n"
                 + "        if (base.isEmpty()) { if (cb != null) cb.onResult(false, \"Firebase DB URL missing\"); return; }\n"
-                + "        ZxUiHelper.httpRequest(act, \"DELETE\", base + \"/\" + path + \".json\", null, null, null, cb);\n"
+                + "        firebaseRequest(act, \"DELETE\", base + \"/\" + path + \".json\", null, true, cb);\n"
                 + "    }\n\n"
                 + "    public static void firestoreGet(Activity act, String collection, ZxUiHelper.ResultCallback cb) {\n"
                 + "        init(act);\n"
                 + "        if (cachedProjectId.isEmpty()) { if (cb != null) cb.onResult(false, \"Firebase project_id missing\"); return; }\n"
                 + "        String url = \"https://firestore.googleapis.com/v1/projects/\" + cachedProjectId + \"/databases/(default)/documents/\" + collection + \"?key=\" + cachedApiKey;\n"
-                + "        ZxUiHelper.httpRequest(act, \"GET\", url, null, null, null, cb);\n"
+                + "        firebaseRequest(act, \"GET\", url, null, false, cb);\n"
                 + "    }\n"
                 + "}\n";
     }
@@ -996,9 +1105,11 @@ public final class BackendCodeGenerator {
     private static String buildSupabaseHelperJava(String pkg, ZxBackendSpec b) {
         String url = b.supabaseUrl == null ? "" : b.supabaseUrl.trim();
         if (url.endsWith("/")) url = url.substring(0, url.length() - 1);
-        // Security gate: never embed service_role key!
         String safeAnon = b.supabaseAnonKey == null ? "" : b.supabaseAnonKey.trim();
-        if (safeAnon.toLowerCase().contains("service_role")) safeAnon = "";
+        if (!BackendValidator.validateSupabaseKeys(url, safeAnon).ok) {
+            url = "";
+            safeAnon = "";
+        }
 
         return "package " + pkg + ";\n\n"
                 + "import android.app.Activity;\n"
@@ -1027,7 +1138,7 @@ public final class BackendCodeGenerator {
                 + "            body.put(\"email\", email);\n"
                 + "            body.put(\"password\", password);\n"
                 + "            String ep = PROJECT_URL + \"/auth/v1/token?grant_type=password\";\n"
-                + "            ZxUiHelper.httpRequest(act, \"POST\", ep, body.toString(), \"apikey\", ANON_KEY, new ZxUiHelper.ResultCallback() {\n"
+                + "            ZxUiHelper.httpRequestWithHeaders(act, \"POST\", ep, body.toString(), \"apikey\", ANON_KEY, \"Authorization\", \"Bearer \" + ANON_KEY, new ZxUiHelper.ResultCallback() {\n"
                 + "                @Override public void onResult(boolean ok, String msg) {\n"
                 + "                    if (ok) saveSession(act, msg);\n"
                 + "                    if (cb != null) cb.onResult(ok, ok ? \"Signed in with Supabase!\" : msg);\n"
@@ -1045,7 +1156,7 @@ public final class BackendCodeGenerator {
                 + "            data.put(\"full_name\", name == null ? \"\" : name);\n"
                 + "            body.put(\"data\", data);\n"
                 + "            String ep = PROJECT_URL + \"/auth/v1/signup\";\n"
-                + "            ZxUiHelper.httpRequest(act, \"POST\", ep, body.toString(), \"apikey\", ANON_KEY, new ZxUiHelper.ResultCallback() {\n"
+                + "            ZxUiHelper.httpRequestWithHeaders(act, \"POST\", ep, body.toString(), \"apikey\", ANON_KEY, \"Authorization\", \"Bearer \" + ANON_KEY, new ZxUiHelper.ResultCallback() {\n"
                 + "                @Override public void onResult(boolean ok, String msg) {\n"
                 + "                    if (ok) saveSession(act, msg);\n"
                 + "                    if (cb != null) cb.onResult(ok, ok ? \"Supabase account created!\" : msg);\n"
@@ -1058,7 +1169,7 @@ public final class BackendCodeGenerator {
                 + "        try {\n"
                 + "            JSONObject body = new JSONObject();\n"
                 + "            body.put(\"email\", email);\n"
-                + "            ZxUiHelper.httpRequest(act, \"POST\", PROJECT_URL + \"/auth/v1/recover\", body.toString(), \"apikey\", ANON_KEY, cb);\n"
+                + "            ZxUiHelper.httpRequestWithHeaders(act, \"POST\", PROJECT_URL + \"/auth/v1/recover\", body.toString(), \"apikey\", ANON_KEY, \"Authorization\", \"Bearer \" + ANON_KEY, cb);\n"
                 + "        } catch (Exception e) { if (cb != null) cb.onResult(false, e.getMessage()); }\n"
                 + "    }\n\n"
                 + "    private static void saveSession(Context ctx, String json) {\n"
@@ -1066,6 +1177,8 @@ public final class BackendCodeGenerator {
                 + "            JSONObject o = new JSONObject(json);\n"
                 + "            ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()\n"
                 + "                    .putString(\"access_token\", o.optString(\"access_token\", \"\"))\n"
+                + "                    .putString(\"refresh_token\", o.optString(\"refresh_token\", \"\"))\n"
+                + "                    .putLong(\"expires_at\", System.currentTimeMillis() + Math.max(0L, o.optLong(\"expires_in\", 3600L) - 60L) * 1000L)\n"
                 + "                    .apply();\n"
                 + "        } catch (Exception ignored) {}\n"
                 + "    }\n\n"
@@ -1075,15 +1188,38 @@ public final class BackendCodeGenerator {
                 + "    public static void select(Activity act, String table, String query, ZxUiHelper.ResultCallback cb) {\n"
                 + "        if (!configured(cb)) return;\n"
                 + "        String q = (query == null || query.isEmpty()) ? \"select=*\" : query;\n"
-                + "        ZxUiHelper.httpRequest(act, \"GET\", PROJECT_URL + \"/rest/v1/\" + table + \"?\" + q, null, \"apikey\", ANON_KEY, cb);\n"
+                + "        dbRequest(act, \"GET\", PROJECT_URL + \"/rest/v1/\" + table + \"?\" + q, null, cb);\n"
                 + "    }\n\n"
                 + "    public static void insert(Activity act, String table, String jsonBody, ZxUiHelper.ResultCallback cb) {\n"
                 + "        if (!configured(cb)) return;\n"
-                + "        ZxUiHelper.httpRequest(act, \"POST\", PROJECT_URL + \"/rest/v1/\" + table, jsonBody, \"apikey\", ANON_KEY, cb);\n"
+                + "        dbRequest(act, \"POST\", PROJECT_URL + \"/rest/v1/\" + table, jsonBody, cb);\n"
                 + "    }\n\n"
                 + "    public static void delete(Activity act, String table, String filterQuery, ZxUiHelper.ResultCallback cb) {\n"
                 + "        if (!configured(cb)) return;\n"
-                + "        ZxUiHelper.httpRequest(act, \"DELETE\", PROJECT_URL + \"/rest/v1/\" + table + \"?\" + filterQuery, null, \"apikey\", ANON_KEY, cb);\n"
+                + "        dbRequest(act, \"DELETE\", PROJECT_URL + \"/rest/v1/\" + table + \"?\" + filterQuery, null, cb);\n"
+                + "    }\n\n"
+                + "    private static void dbRequest(final Activity act, final String method, final String url, final String body, final ZxUiHelper.ResultCallback cb) {\n"
+                + "        android.content.SharedPreferences prefs = act.getSharedPreferences(PREF, Context.MODE_PRIVATE);\n"
+                + "        final String token = prefs.getString(\"access_token\", \"\");\n"
+                + "        if (token.isEmpty()) { sendDbRequest(act, method, url, body, ANON_KEY, cb); return; }\n"
+                + "        if (prefs.getLong(\"expires_at\", 0L) > System.currentTimeMillis() + 30000L) { sendDbRequest(act, method, url, body, token, cb); return; }\n"
+                + "        final String refresh = prefs.getString(\"refresh_token\", \"\");\n"
+                + "        if (refresh.isEmpty()) { if (cb != null) cb.onResult(false, \"Supabase session expired; sign in again.\"); return; }\n"
+                + "        try {\n"
+                + "            JSONObject request = new JSONObject(); request.put(\"refresh_token\", refresh);\n"
+                + "            ZxUiHelper.httpRequestWithHeaders(act, \"POST\", PROJECT_URL + \"/auth/v1/token?grant_type=refresh_token\", request.toString(), \"apikey\", ANON_KEY, \"Authorization\", \"Bearer \" + ANON_KEY, new ZxUiHelper.ResultCallback() {\n"
+                + "                @Override public void onResult(boolean ok, String response) {\n"
+                + "                    if (!ok) { if (cb != null) cb.onResult(false, \"Supabase session refresh failed; sign in again. \" + response); return; }\n"
+                + "                    saveSession(act, response);\n"
+                + "                    String fresh = act.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(\"access_token\", \"\");\n"
+                + "                    if (fresh.isEmpty()) { if (cb != null) cb.onResult(false, \"Supabase returned no refreshed access token.\"); return; }\n"
+                + "                    sendDbRequest(act, method, url, body, fresh, cb);\n"
+                + "                }\n"
+                + "            });\n"
+                + "        } catch (Exception e) { if (cb != null) cb.onResult(false, e.getMessage()); }\n"
+                + "    }\n\n"
+                + "    private static void sendDbRequest(Activity act, String method, String url, String body, String token, ZxUiHelper.ResultCallback cb) {\n"
+                + "        ZxUiHelper.httpRequestWithHeaders(act, method, url, body, \"apikey\", ANON_KEY, \"Authorization\", \"Bearer \" + token, cb);\n"
                 + "    }\n\n"
                 + "    public static String publicStorageUrl(String bucket, String filePath) {\n"
                 + "        return PROJECT_URL + \"/storage/v1/object/public/\" + bucket + \"/\" + filePath;\n"

@@ -76,6 +76,26 @@ public class ZxCoreUnitTest {
     }
 
     @Test
+    public void firebaseConfigMustMatchExactApplicationPackage() {
+        String json = "{\"project_info\":{\"project_id\":\"demo-project\"},\"client\":["
+                + "{\"client_info\":{\"mobilesdk_app_id\":\"1:123:android:abc\","
+                + "\"android_client_info\":{\"package_name\":\"com.example.other\"}}}]}";
+        assertFalse(BackendValidator.validateFirebaseJson(json, "com.example.app").ok);
+        String matching = json.replace("com.example.other", "com.example.app");
+        assertTrue(BackendValidator.validateFirebaseJson(matching, "com.example.app").ok);
+    }
+
+    @Test
+    public void supabaseAcceptsOnlyPublicPublishableKeyForNewKeyFormat() {
+        assertTrue(BackendValidator.validateSupabaseKeys(
+                "https://abc.supabase.co", "sb_publishable_1234567890abcdefghijkl").ok);
+        assertFalse(BackendValidator.validateSupabaseKeys(
+                "https://abc.supabase.co", "sb_secret_1234567890abcdefghijkl").ok);
+        assertFalse(BackendValidator.validateSupabaseKeys(
+                "https://abc.supabase.co/path", "sb_publishable_1234567890abcdefghijkl").ok);
+    }
+
+    @Test
     public void projectCodeGeneratorWorksNullContextAndMergesOnClickWithAction() throws Exception {
         ZxProject p = new ZxProject();
         p.id = "699";
@@ -116,6 +136,9 @@ public class ZxCoreUnitTest {
         p.appName = "ComposeDemo";
         p.packageName = "com.zx.composedemo";
         p.projectFramework = ZxProject.FRAMEWORK_JETPACK_COMPOSE;
+        p.backend.adsEnabled = true;
+        p.backend.adsProvider = com.zxdesigner.model.ZxBackendSpec.ADS_ADMOB;
+        p.backend.adsTestMode = true;
         p.activities = ActivityTemplates.createDefaultProjectActivities();
 
         File out = Files.createTempDirectory("zx_compose_test").toFile();
@@ -126,6 +149,69 @@ public class ZxCoreUnitTest {
         String xml = new String(Files.readAllBytes(manifest.toPath()), StandardCharsets.UTF_8);
         assertTrue(xml.contains("package=\"com.zx.composedemo\""));
         assertTrue(new File(out, "app/src/main/java/com/zx/composedemo/MainActivity.kt").exists());
+        String gradle = new String(Files.readAllBytes(new File(out, "app/build.gradle.kts").toPath()), StandardCharsets.UTF_8);
+        String main = new String(Files.readAllBytes(new File(out, "app/src/main/java/com/zx/composedemo/MainActivity.kt").toPath()), StandardCharsets.UTF_8);
+        assertTrue(gradle.contains("play-services-ads:25.6.0"));
+        assertTrue(main.contains("AndroidView(factory = { context -> ZxAdsHelper.createBannerView(context) }"));
+        assertTrue(xml.contains("ca-app-pub-3940256099942544~3347511713"));
+        assertTrue(new File(out, "app/src/main/java/com/zx/composedemo/ZxAdsHelper.java").exists());
+        String rootGradle = new String(Files.readAllBytes(new File(out, "build.gradle.kts").toPath()), StandardCharsets.UTF_8);
+        assertTrue(rootGradle.contains("version \"8.6.1\""));
+    }
+
+    @Test
+    public void generatedNativeAdMobUsesRealSdkCallsAndGoogleTestUnits() throws Exception {
+        ZxProject p = new ZxProject();
+        p.id = "701";
+        p.appName = "AdsDemo";
+        p.packageName = "com.zx.adsdemo";
+        p.projectFramework = ZxProject.FRAMEWORK_NATIVE_JAVA;
+        p.backend.adsEnabled = true;
+        p.backend.adsProvider = com.zxdesigner.model.ZxBackendSpec.ADS_ADMOB;
+        p.backend.adsTestMode = true;
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+
+        File out = Files.createTempDirectory("zx_admob_test").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+
+        File helper = new File(out, "app/src/main/java/com/zx/adsdemo/ZxAdsHelper.java");
+        assertTrue(helper.exists());
+        String code = new String(Files.readAllBytes(helper.toPath()), StandardCharsets.UTF_8);
+        String gradle = new String(Files.readAllBytes(new File(out, "app/build.gradle").toPath()), StandardCharsets.UTF_8);
+        String rootGradle = new String(Files.readAllBytes(new File(out, "build.gradle").toPath()), StandardCharsets.UTF_8);
+        String gradleProperties = new String(Files.readAllBytes(new File(out, "gradle.properties").toPath()), StandardCharsets.UTF_8);
+        String manifest = new String(Files.readAllBytes(new File(out, "app/src/main/AndroidManifest.xml").toPath()), StandardCharsets.UTF_8);
+        assertTrue(code.contains("MobileAds.initialize"));
+        assertTrue(code.contains("AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize"));
+        assertTrue(code.contains("InterstitialAd.load"));
+        assertTrue(code.contains("RewardedAd.load"));
+        assertTrue(code.contains("onUserEarnedReward"));
+        assertTrue(code.contains("ca-app-pub-3940256099942544/9214589741"));
+        assertTrue(gradle.contains("play-services-ads:25.6.0"));
+        assertTrue(rootGradle.contains("version '8.6.1'"));
+        assertTrue(gradleProperties.contains("android.useAndroidX=true"));
+        assertTrue(manifest.contains("ca-app-pub-3940256099942544~3347511713"));
+    }
+
+    @Test
+    public void generatedSupabaseDbUsesApiKeyAndCurrentUserBearerToken() throws Exception {
+        ZxProject p = new ZxProject();
+        p.id = "702";
+        p.appName = "SupabaseAuthDemo";
+        p.packageName = "com.zx.sbauthdemo";
+        p.backend.type = com.zxdesigner.model.ZxBackendSpec.TYPE_SUPABASE;
+        p.backend.supabaseUrl = "https://demo.supabase.co";
+        p.backend.supabaseAnonKey = "sb_publishable_1234567890abcdefghijkl";
+        p.backend.supabaseAuth = true;
+        p.backend.supabaseDatabase = true;
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+
+        File out = Files.createTempDirectory("zx_supabase_auth_test").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+        String code = new String(Files.readAllBytes(new File(out, "app/src/main/java/com/zx/sbauthdemo/ZxSupabaseHelper.java").toPath()), StandardCharsets.UTF_8);
+        assertTrue(code.contains("\"apikey\", ANON_KEY"));
+        assertTrue(code.contains("getString(\"access_token\""));
+        assertTrue(code.contains("Bearer \" + token"));
     }
 
     @Test
@@ -362,8 +448,19 @@ public class ZxCoreUnitTest {
 
         java.util.List<File> javaFiles = new java.util.ArrayList<>();
         Files.walk(new File(out, "app/src/main/java").toPath())
-                .filter(fp -> fp.toString().endsWith(".java"))
+                .filter(fp -> fp.toString().endsWith(".java") && !"ZxAdsHelper.java".equals(fp.getFileName().toString()))
                 .forEach(fp -> javaFiles.add(fp.toFile()));
+        File adsStub = new File(out, "test_stubs/" + pkgPath + "/ZxAdsHelper.java");
+        adsStub.getParentFile().mkdirs();
+        String adsStubCode = "package " + pkg + ";\n"
+                + "public final class ZxAdsHelper {\n"
+                + " public static void init(android.app.Activity a) {}\n"
+                + " public static void attachBanner(android.app.Activity a, android.view.ViewGroup v) {}\n"
+                + " public static android.view.View createBannerView(android.content.Context c) { return new android.view.View(c); }\n"
+                + " public static void showInterstitial(android.app.Activity a) {}\n"
+                + " public static void showRewarded(android.app.Activity a, Runnable r) {}\n}\n";
+        Files.write(adsStub.toPath(), adsStubCode.getBytes(StandardCharsets.UTF_8));
+        javaFiles.add(adsStub);
         File clsDir = new File(out, "cls");
         clsDir.mkdirs();
 
@@ -409,7 +506,11 @@ public class ZxCoreUnitTest {
         ProjectCodeGenerator.generateProject(null, p, out);
 
         assertTrue(new File(out, "app/src/main/java/com/zx/fbauto/ZxUiHelper.java").exists());
-        assertTrue(new File(out, "app/src/main/java/com/zx/fbauto/ZxFirebaseHelper.java").exists());
+        File firebaseHelper = new File(out, "app/src/main/java/com/zx/fbauto/ZxFirebaseHelper.java");
+        assertTrue(firebaseHelper.exists());
+        String firebaseCode = new String(Files.readAllBytes(firebaseHelper.toPath()), StandardCharsets.UTF_8);
+        assertTrue(firebaseCode.contains("securetoken.googleapis.com/v1/token"));
+        assertTrue(firebaseCode.contains("firebaseRequest(act"));
         assertTrue(p.permissions.contains("android.permission.ACCESS_NETWORK_STATE"));
         assertTrue(p.permissions.contains("android.permission.POST_NOTIFICATIONS"));
         String gradle = new String(Files.readAllBytes(new File(out, "app/build.gradle").toPath()), StandardCharsets.UTF_8);
@@ -441,6 +542,8 @@ public class ZxCoreUnitTest {
         assertTrue(sbFile.exists());
         String sbCode = new String(Files.readAllBytes(sbFile.toPath()), StandardCharsets.UTF_8);
         assertFalse("service_role key must NEVER be embedded", sbCode.contains("service_role_NEVER_EMBED_THIS"));
+        assertTrue(sbCode.contains("grant_type=refresh_token"));
+        assertTrue(sbCode.contains("sendDbRequest(act, method, url, body, fresh, cb)"));
         compileProjectWithEcj(out, p, "Supabase auto-backend");
     }
 
@@ -640,7 +743,7 @@ public class ZxCoreUnitTest {
         assertTrue(mf.contains("com.google.android.gms.ads.APPLICATION_ID"));
         assertTrue(mf.contains("com.google.android.gms.permission.AD_ID"));
         String gradle = new String(Files.readAllBytes(new File(out, "app/build.gradle").toPath()), StandardCharsets.UTF_8);
-        assertTrue(gradle.contains("play-services-ads:23.6.0"));
+        assertTrue(gradle.contains("play-services-ads:25.6.0"));
         assertTrue(gradle.contains("material:1.12.0"));
 
         compileProjectWithEcj(out, p, "project #606 com.mesell reproduction");

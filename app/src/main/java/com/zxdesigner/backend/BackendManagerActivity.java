@@ -111,7 +111,7 @@ public class BackendManagerActivity extends BaseZxActivity {
         addOptionCard(body, ZxBackendSpec.TYPE_NONE, "○", UiKit.TEXT_SECONDARY,
                 "No Backend", "Offline local app with ZxUiHelper dialogs, prefs & local auth");
         addOptionCard(body, ZxBackendSpec.TYPE_FIREBASE, "🔥", Color.parseColor("#FF9100"),
-                "Firebase", "Auto-adds Auth, RTDB, Firestore, Storage & google-services.json");
+                "Firebase", "Auth, RTDB & Firestore helpers; Storage/FCM are setup scaffolding");
         addOptionCard(body, ZxBackendSpec.TYPE_SUPABASE, "⚡", UiKit.NEON,
                 "Supabase", "Auto-adds GoTrue Auth, PostgREST DB & Storage (anon key)");
         addOptionCard(body, ZxBackendSpec.TYPE_REST, "🌐", UiKit.CYAN,
@@ -212,9 +212,9 @@ public class BackendManagerActivity extends BaseZxActivity {
                     checked -> { b.firebaseRealtimeDb = checked; saveAndSync(); renderAutoSummary(); });
             addServiceCheck(card, "🗂", "Cloud Firestore", "Document collections via HTTPS REST", b.firebaseFirestore,
                     checked -> { b.firebaseFirestore = checked; saveAndSync(); renderAutoSummary(); });
-            addServiceCheck(card, "☁", "Cloud Storage", "Media & file upload config + Gradle dep", b.firebaseStorage,
+            addServiceCheck(card, "☁", "Cloud Storage", "Dependency/config scaffolding; upload flow is not generated yet", b.firebaseStorage,
                     checked -> { b.firebaseStorage = checked; saveAndSync(); renderAutoSummary(); });
-            addServiceCheck(card, "🔔", "Push Notifications (FCM)", "Adds POST_NOTIFICATIONS permission", b.firebasePush,
+            addServiceCheck(card, "🔔", "Push Notifications (FCM)", "Permission scaffolding; receiver/token flow is not generated yet", b.firebasePush,
                     checked -> { b.firebasePush = checked; saveAndSync(); renderAutoSummary(); });
             configArea.addView(card);
         } else if (ZxBackendSpec.TYPE_SUPABASE.equals(b.type)) {
@@ -260,7 +260,7 @@ public class BackendManagerActivity extends BaseZxActivity {
                     checked -> { b.supabaseAuth = checked; saveAndSync(); renderAutoSummary(); });
             addServiceCheck(card, "🗄", "Postgres Database", "PostgREST select / insert / delete", b.supabaseDatabase,
                     checked -> { b.supabaseDatabase = checked; saveAndSync(); renderAutoSummary(); });
-            addServiceCheck(card, "☁", "Storage", "Public storage bucket URL helper", b.supabaseStorage,
+            addServiceCheck(card, "☁", "Storage", "Public bucket URL helper only; upload flow is not generated yet", b.supabaseStorage,
                     checked -> { b.supabaseStorage = checked; saveAndSync(); renderAutoSummary(); });
             configArea.addView(card);
         } else if (ZxBackendSpec.TYPE_REST.equals(b.type)) {
@@ -311,14 +311,15 @@ public class BackendManagerActivity extends BaseZxActivity {
         // Ads System Card (Google AdMob, Unity Ads, AppLovin, Custom)
         LinearLayout adsCard = UiKit.makeCard(this, b.adsEnabled);
         adsCard.addView(makeHeaderRow("💰", UiKit.AMBER,
-                "Ads Monetization SDK", "Auto-wires ZxAdsHelper, AD_ID permission & Gradle SDK"));
-        addServiceCheck(adsCard, "📢", "Enable Ads System", "Adds Banner, Interstitial & Rewarded ad helpers", b.adsEnabled,
+                "Google AdMob SDK", "Real Mobile Ads SDK in Gradle exports; local offline build routes to GitHub/Android Studio"));
+        addServiceCheck(adsCard, "📢", "Enable AdMob", "Adaptive banner + interstitial/rewarded helper methods", b.adsEnabled,
                 checked -> { b.adsEnabled = checked; saveAndSync(); renderAutoSummary(); });
         if (b.adsEnabled) {
             LinearLayout provRow = new LinearLayout(this);
             provRow.setOrientation(LinearLayout.HORIZONTAL);
             provRow.setPadding(0, ColorUtil.dp(this, 6), 0, ColorUtil.dp(this, 8));
-            String[] provs = new String[]{ZxBackendSpec.ADS_ADMOB, ZxBackendSpec.ADS_UNITY, ZxBackendSpec.ADS_APPLOVIN, ZxBackendSpec.ADS_CUSTOM};
+                // Only expose providers with a real generated SDK implementation.
+                String[] provs = new String[]{ZxBackendSpec.ADS_ADMOB};
             for (String pv : provs) {
                 boolean active = pv.equals(b.adsProvider);
                 TextView chip = UiKit.badge(this, pv, active ? UiKit.AMBER : UiKit.TEXT_SECONDARY);
@@ -329,12 +330,31 @@ public class BackendManagerActivity extends BaseZxActivity {
             }
             adsCard.addView(provRow);
             if (ZxBackendSpec.ADS_ADMOB.equals(b.adsProvider)) {
-                EditText appIdEt = UiKit.makeInput(this, "AdMob App ID (test prefilled)", b.admobAppId, 0);
+                adsCard.addView(UiKit.sectionLabel(this, "AdMob App ID"));
+                EditText appIdEt = UiKit.makeInput(this, "ca-app-pub-################~##########", b.admobAppId, 0);
                 adsCard.addView(appIdEt);
-                adsCard.addView(UiKit.secondaryButton(this, "Save AdMob ID", v -> {
-                    b.admobAppId = appIdEt.getText().toString().trim();
+                adsCard.addView(UiKit.sectionLabel(this, "Banner Ad Unit ID"));
+                EditText bannerEt = UiKit.makeInput(this, "ca-app-pub-################/##########", b.admobBannerId, 0);
+                adsCard.addView(bannerEt);
+                adsCard.addView(UiKit.sectionLabel(this, "Interstitial Ad Unit ID"));
+                EditText interstitialEt = UiKit.makeInput(this, "ca-app-pub-################/##########", b.admobInterstitialId, 0);
+                adsCard.addView(interstitialEt);
+                adsCard.addView(UiKit.sectionLabel(this, "Rewarded Ad Unit ID"));
+                EditText rewardedEt = UiKit.makeInput(this, "ca-app-pub-################/##########", b.admobRewardedId, 0);
+                adsCard.addView(rewardedEt);
+                adsCard.addView(UiKit.secondaryButton(this, "Save AdMob IDs", v -> {
+                    String appId = appIdEt.getText().toString().trim();
+                    String bannerId = bannerEt.getText().toString().trim();
+                    String interstitialId = interstitialEt.getText().toString().trim();
+                    String rewardedId = rewardedEt.getText().toString().trim();
+                    BackendValidator.ValidationResult vr = BackendValidator.validateAdMobIds(appId, bannerId, interstitialId, rewardedId);
+                    if (!vr.ok) { showStatus(vr.message, false); return; }
+                    b.admobAppId = appId;
+                    b.admobBannerId = bannerId;
+                    b.admobInterstitialId = interstitialId;
+                    b.admobRewardedId = rewardedId;
                     saveAndSync();
-                    showStatus("✓ Saved AdMob App ID & manifest meta-data.", true);
+                    showStatus("✓ Saved all AdMob IDs. Test mode will use Google's test units until disabled.", true);
                 }));
             } else if (ZxBackendSpec.ADS_UNITY.equals(b.adsProvider)) {
                 EditText uIdEt = UiKit.makeInput(this, "Unity Game ID", b.unityGameId, 0);
@@ -345,7 +365,7 @@ public class BackendManagerActivity extends BaseZxActivity {
                     showStatus("✓ Saved Unity Ads Game ID.", true);
                 }));
             }
-            addServiceCheck(adsCard, "🧪", "Test Ads Mode", "Uses safe test banners/popups (recommended during dev)", b.adsTestMode,
+            addServiceCheck(adsCard, "🧪", "Test Ads Mode", "Uses Google's official test App ID and test units; turn off only with your live IDs", b.adsTestMode,
                     checked -> { b.adsTestMode = checked; saveAndSync(); });
         }
         autoSummaryArea.addView(adsCard);

@@ -50,7 +50,7 @@ public class ZxBackendSpec implements Serializable {
     public boolean adsEnabled = false;
     public String adsProvider = ADS_ADMOB;
     public String admobAppId = "ca-app-pub-3940256099942544~3347511713";
-    public String admobBannerId = "ca-app-pub-3940256099942544/6300978111";
+    public String admobBannerId = "ca-app-pub-3940256099942544/9214589741";
     public String admobInterstitialId = "ca-app-pub-3940256099942544/1033173712";
     public String admobRewardedId = "ca-app-pub-3940256099942544/5224354917";
     public String unityGameId = "";

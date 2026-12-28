@@ -11,8 +11,9 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 /**
- * Validates Firebase google-services.json, Supabase public credentials, and enforces
- * security rules (never embed Firebase private keys or Supabase service_role keys in APKs).
+ * Validates Firebase client configuration and public Supabase credentials.
+ * Private service-account and Supabase secret/service_role keys must never be
+ * embedded in a generated Android application.
  */
 public final class BackendValidator {
     public static class ValidationResult {
@@ -41,10 +42,9 @@ public final class BackendValidator {
         if (rawJson == null || rawJson.trim().isEmpty()) {
             return new ValidationResult(false, "google-services.json is empty.");
         }
-        // Security check: refuse Firebase Admin service account private keys
         if (rawJson.contains("private_key") || rawJson.contains("service_account")) {
             return new ValidationResult(false,
-                    "SECURITY BLOCK: This looks like a Firebase Admin private key! Never embed private credentials in an APK. Use the client google-services.json file instead.");
+                    "SECURITY BLOCK: This looks like a Firebase Admin private key! Use the Android client google-services.json file instead.");
         }
         try {
             JsonObject root = JsonParser.parseString(rawJson).getAsJsonObject();
@@ -58,66 +58,89 @@ public final class BackendValidator {
             }
 
             JsonArray clients = root.getAsJsonArray("client");
-            String matchedAppId = "";
-            String matchedPkg = "";
             for (JsonElement el : clients) {
                 JsonObject client = el.getAsJsonObject();
-                if (!client.has("client_info")) continue;
-                JsonObject ci = client.getAsJsonObject("client_info");
+                JsonObject ci = client.has("client_info") ? client.getAsJsonObject("client_info") : null;
+                if (ci == null) continue;
+                JsonObject androidInfo = ci.has("android_client_info") ? ci.getAsJsonObject("android_client_info") : null;
+                String pkg = androidInfo != null && androidInfo.has("package_name")
+                        ? androidInfo.get("package_name").getAsString() : "";
+                if (!pkg.equals(expectedPackageName)) continue;
                 String appId = ci.has("mobilesdk_app_id") ? ci.get("mobilesdk_app_id").getAsString() : "";
-                String pkg = "";
-                if (ci.has("android_client_info")) {
-                    JsonObject aci = ci.getAsJsonObject("android_client_info");
-                    pkg = aci.has("package_name") ? aci.get("package_name").getAsString() : "";
+                if (appId.isEmpty()) {
+                    return new ValidationResult(false, "Matching Firebase Android client is missing mobilesdk_app_id.", projectId, "", pkg);
                 }
-                if (pkg.equals(expectedPackageName)) {
-                    matchedAppId = appId;
-                    matchedPkg = pkg;
-                    break;
-                }
-                if (matchedPkg.isEmpty()) {
-                    matchedAppId = appId;
-                    matchedPkg = pkg;
-                }
+                return new ValidationResult(true,
+                        "Validated Firebase project '" + projectId + "' for " + pkg,
+                        projectId, appId, pkg);
             }
-            if (!matchedPkg.equals(expectedPackageName)) {
-                return new ValidationResult(false,
-                        "Package mismatch! Project uses '" + expectedPackageName + "' but google-services.json has '" + matchedPkg + "'.",
-                        projectId, matchedAppId, matchedPkg);
-            }
-            return new ValidationResult(true,
-                    "Validated Firebase project '" + projectId + "' for " + matchedPkg,
-                    projectId, matchedAppId, matchedPkg);
+            return new ValidationResult(false,
+                    "No Firebase Android client matches the exact package name '" + expectedPackageName + "'. Register this app package in Firebase Console and download its google-services.json.",
+                    projectId, "", "");
         } catch (Exception e) {
             return new ValidationResult(false, "Failed to parse JSON: " + e.getMessage());
         }
     }
 
-    public static ValidationResult validateSupabaseKeys(String url, String anonKey) {
-        if (url == null || !url.trim().startsWith("https://")) {
-            return new ValidationResult(false, "Supabase Project URL must start with https://");
+    public static ValidationResult validateSupabaseKeys(String url, String publicKey) {
+        if (url == null || url.trim().isEmpty()) {
+            return new ValidationResult(false, "Enter your Supabase Project URL.");
         }
-        if (anonKey == null || anonKey.trim().length() < 20) {
-            return new ValidationResult(false, "Enter a valid Supabase anon or publishable key.");
+        try {
+            URL parsed = new URL(url.trim());
+            if (!"https".equalsIgnoreCase(parsed.getProtocol()) || parsed.getHost().isEmpty()
+                    || parsed.getUserInfo() != null || parsed.getQuery() != null || parsed.getRef() != null
+                    || (parsed.getPath() != null && !parsed.getPath().isEmpty() && !"/".equals(parsed.getPath()))) {
+                return new ValidationResult(false, "Supabase Project URL must be an HTTPS project root URL without credentials, query, or path.");
+            }
+        } catch (Exception e) {
+            return new ValidationResult(false, "Enter a valid HTTPS Supabase Project URL.");
         }
-        String lower = anonKey.toLowerCase();
-        if (lower.contains("service_role")) {
+        if (publicKey == null || publicKey.trim().length() < 20) {
+            return new ValidationResult(false, "Enter a valid Supabase public anon / publishable key.");
+        }
+
+        String key = publicKey.trim();
+        String lower = key.toLowerCase();
+        if (lower.contains("service_role") || lower.startsWith("sb_secret_")) {
             return new ValidationResult(false,
-                    "SECURITY BLOCK: Never embed a Supabase service_role key in an APK! Use the public anon/publishable key only.");
+                    "SECURITY BLOCK: A Supabase secret/service_role key cannot be embedded in an Android app. Use a public publishable key or legacy anon JWT.");
         }
-        // Check JWT payload if it's a 3-part JWT
-        String[] parts = anonKey.trim().split("\\.");
+        if (key.startsWith("sb_publishable_")) {
+            return new ValidationResult(true, "Supabase URL and public publishable key look valid for client use.");
+        }
+
+        String[] parts = key.split("\\.");
         if (parts.length == 3) {
             try {
                 byte[] decoded = android.util.Base64.decode(parts[1], android.util.Base64.URL_SAFE | android.util.Base64.NO_WRAP);
-                String payload = new String(decoded);
-                if (payload.contains("\"service_role\"")) {
-                    return new ValidationResult(false,
-                            "SECURITY BLOCK: Decoded JWT contains role='service_role'. Never embed this key in a client APK.");
+                JsonObject payload = JsonParser.parseString(new String(decoded, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                String role = payload.has("role") ? payload.get("role").getAsString() : "";
+                if ("anon".equals(role)) {
+                    return new ValidationResult(true, "Supabase URL and legacy anon key look valid for client use.");
                 }
-            } catch (Exception ignored) {}
+                if ("service_role".equals(role) || "secret".equals(role)) {
+                    return new ValidationResult(false, "SECURITY BLOCK: Never embed a Supabase service_role/secret JWT in a client APK.");
+                }
+            } catch (Exception ignored) {
+                // An invalid JWT is rejected below rather than treated as a public key.
+            }
         }
-        return new ValidationResult(true, "Supabase credentials look safe for client APK use.");
+        return new ValidationResult(false,
+                "Unrecognized Supabase key. Use a current sb_publishable_ key or a legacy anon JWT with role=anon.");
+    }
+
+    public static ValidationResult validateAdMobIds(String appId, String bannerId, String interstitialId, String rewardedId) {
+        if (appId == null || !appId.trim().matches("ca-app-pub-[0-9]{16}~[0-9]{10}")) {
+            return new ValidationResult(false, "AdMob App ID must look like ca-app-pub-################~##########.");
+        }
+        String unitPattern = "ca-app-pub-[0-9]{16}/[0-9]{10}";
+        if (bannerId == null || !bannerId.trim().matches(unitPattern)
+                || interstitialId == null || !interstitialId.trim().matches(unitPattern)
+                || rewardedId == null || !rewardedId.trim().matches(unitPattern)) {
+            return new ValidationResult(false, "Banner, interstitial, and rewarded IDs must each be valid AdMob ad-unit IDs.");
+        }
+        return new ValidationResult(true, "AdMob IDs look valid.");
     }
 
     public static ValidationResult testSupabaseConnectionBlocking(String url, String anonKey) {
@@ -138,7 +161,7 @@ public final class BackendValidator {
             if (code >= 200 && code < 400) {
                 return new ValidationResult(true, "Connected! HTTP " + code + " from Supabase REST API.");
             } else if (code == 401 || code == 403) {
-                return new ValidationResult(false, "Reachable, but key was rejected (HTTP " + code + "). Check anon/publishable key.");
+                return new ValidationResult(false, "Reachable, but key was rejected (HTTP " + code + "). Check the public anon/publishable key.");
             } else {
                 return new ValidationResult(false, "Unexpected response: HTTP " + code);
             }

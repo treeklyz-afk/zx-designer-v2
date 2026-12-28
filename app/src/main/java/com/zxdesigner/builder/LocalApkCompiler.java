@@ -117,6 +117,9 @@ public final class LocalApkCompiler {
         File resDir = new File(projectRoot, "app/src/main/res");
         File manifestFile = new File(projectRoot, "app/src/main/AndroidManifest.xml");
         File javaSrcDir = new File(projectRoot, "app/src/main/java");
+        if (usesGoogleMobileAdsSdk(javaSrcDir)) {
+            throw new IllegalStateException("This project includes the real Google Mobile Ads SDK. The bundled offline compiler cannot download Google's AAR dependency. Build the exported Gradle project with GitHub Actions or Android Studio to compile AdMob correctly.");
+        }
         File compiledResZip = new File(outDir, "compiled_res.zip");
         File unsignedApk = new File(outDir, "unsigned.apk");
         File unalignedApk = new File(outDir, "unaligned.apk");
@@ -849,6 +852,22 @@ public final class LocalApkCompiler {
             if (f.isDirectory()) collectFiles(f, ext, out);
             else if (f.getName().endsWith(ext)) out.add(f);
         }
+    }
+
+    private static boolean usesGoogleMobileAdsSdk(File sourceRoot) {
+        List<File> sources = new ArrayList<>();
+        collectFiles(sourceRoot, ".java", sources);
+        collectFiles(sourceRoot, ".kt", sources);
+        for (File source : sources) {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                    new FileInputStream(source), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (line.trim().startsWith("import ") && line.contains("com.google.android.gms.ads")) return true;
+                }
+            } catch (Exception ignored) {}
+        }
+        return false;
     }
 
     private static void deleteRecursive(File f) {

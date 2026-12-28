@@ -2,6 +2,7 @@ package com.zxdesigner.codegen;
 
 import com.zxdesigner.model.ZxActionSpec;
 import com.zxdesigner.model.ZxActivitySpec;
+import com.zxdesigner.model.ZxBackendSpec;
 import com.zxdesigner.model.ZxProject;
 import com.zxdesigner.model.ZxThemeSpec;
 import com.zxdesigner.model.ZxWidgetSpec;
@@ -45,9 +46,9 @@ public final class ComposeCodeGenerator {
         // root build.gradle.kts
         write(new File(outRoot, "build.gradle.kts"),
                 "plugins {\n" +
-                "    id(\"com.android.application\") version \"8.5.2\" apply false\n" +
-                "    id(\"org.jetbrains.kotlin.android\") version \"2.0.21\" apply false\n" +
-                "    id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.0.21\" apply false\n" +
+                "    id(\"com.android.application\") version \"8.6.1\" apply false\n" +
+                "    id(\"org.jetbrains.kotlin.android\") version \"2.4.0\" apply false\n" +
+                "    id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.4.0\" apply false\n" +
                 "}\n");
 
         // gradle.properties
@@ -55,6 +56,23 @@ public final class ComposeCodeGenerator {
                 "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\n" +
                 "android.useAndroidX=true\n" +
                 "kotlin.code.style=official\n");
+
+        ZxBackendSpec backend = project.backend != null ? project.backend : new ZxBackendSpec();
+        StringBuilder extraDeps = new StringBuilder();
+        if (ZxBackendSpec.TYPE_FIREBASE.equals(backend.type)) {
+            extraDeps.append("    implementation(platform(\"com.google.firebase:firebase-bom:33.7.0\"))\n");
+            if (backend.firebaseAuth) extraDeps.append("    implementation(\"com.google.firebase:firebase-auth\")\n");
+            if (backend.firebaseRealtimeDb) extraDeps.append("    implementation(\"com.google.firebase:firebase-database\")\n");
+            if (backend.firebaseFirestore) extraDeps.append("    implementation(\"com.google.firebase:firebase-firestore\")\n");
+            if (backend.firebaseStorage) extraDeps.append("    implementation(\"com.google.firebase:firebase-storage\")\n");
+            if (backend.firebasePush) extraDeps.append("    implementation(\"com.google.firebase:firebase-messaging\")\n");
+        } else if (ZxBackendSpec.TYPE_SUPABASE.equals(backend.type)) {
+            extraDeps.append("    implementation(\"com.squareup.okhttp3:okhttp:4.12.0\")\n");
+            extraDeps.append("    implementation(\"com.google.code.gson:gson:2.11.0\")\n");
+        }
+        if (backend.adsEnabled && ZxBackendSpec.ADS_ADMOB.equals(backend.adsProvider)) {
+            extraDeps.append("    implementation(\"com.google.android.gms:play-services-ads:25.6.0\")\n");
+        }
 
         // app/build.gradle.kts
         write(new File(appDir, "build.gradle.kts"),
@@ -65,16 +83,16 @@ public final class ComposeCodeGenerator {
                 "}\n\n" +
                 "android {\n" +
                 "    namespace = \"" + pkg + "\"\n" +
-                "    compileSdk = 34\n" +
+                "    compileSdk = 35\n" +
                 "    defaultConfig {\n" +
                 "        applicationId = \"" + pkg + "\"\n" +
                 "        minSdk = 24\n" +
-                "        targetSdk = 34\n" +
+                "        targetSdk = 35\n" +
                 "        versionCode = " + Math.max(1, project.versionCode) + "\n" +
                 "        versionName = \"" + esc(project.versionName) + "\"\n" +
                 "    }\n" +
                 "    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }\n" +
-                "    kotlinOptions { jvmTarget = \"17\" }\n" +
+                "    kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }\n" +
                 "    buildFeatures { compose = true }\n" +
                 "}\n\n" +
                 "dependencies {\n" +
@@ -84,6 +102,7 @@ public final class ComposeCodeGenerator {
                 "    implementation(\"androidx.compose.ui:ui\")\n" +
                 "    implementation(\"androidx.compose.ui:ui-tooling-preview\")\n" +
                 "    implementation(\"androidx.navigation:navigation-compose:2.8.4\")\n" +
+                extraDeps +
                 "}\n");
 
         // AndroidManifest.xml
@@ -91,12 +110,18 @@ public final class ComposeCodeGenerator {
         for (String perm : project.permissions) {
             permXml.append("    <uses-permission android:name=\"").append(perm).append("\" />\n");
         }
+        String adsMetaData = backend.adsEnabled && ZxBackendSpec.ADS_ADMOB.equals(backend.adsProvider)
+                ? "        <meta-data android:name=\"com.google.android.gms.ads.APPLICATION_ID\" android:value=\""
+                    + (backend.adsTestMode ? "ca-app-pub-3940256099942544~3347511713" : escapeXml(backend.admobAppId))
+                    + "\" />\n"
+                : "";
         write(new File(mainDir, "AndroidManifest.xml"),
                 "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
                 "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"\n" +
                 "    package=\"" + pkg + "\">\n" +
                 permXml +
                 "    <application android:label=\"@string/app_name\" android:theme=\"@android:style/Theme.Material.NoActionBar\">\n" +
+                adsMetaData +
                 "        <activity android:name=\".MainActivity\" android:exported=\"true\">\n" +
                 "            <intent-filter>\n" +
                 "                <action android:name=\"android.intent.action.MAIN\" />\n" +
@@ -149,6 +174,31 @@ public final class ComposeCodeGenerator {
             widgetTotal += act.widgets != null ? act.widgets.size() : 0;
         }
 
+        boolean composeAds = backend.adsEnabled && ZxBackendSpec.ADS_ADMOB.equals(backend.adsProvider);
+        if (composeAds) {
+            imports.append("import androidx.compose.foundation.layout.Box\n")
+                    .append("import androidx.compose.foundation.layout.fillMaxSize\n")
+                    .append("import androidx.compose.foundation.layout.fillMaxWidth\n")
+                    .append("import androidx.compose.foundation.layout.padding\n")
+                    .append("import androidx.compose.foundation.layout.wrapContentHeight\n")
+                    .append("import androidx.compose.ui.Alignment\n")
+                    .append("import androidx.compose.ui.Modifier\n")
+                    .append("import androidx.compose.ui.unit.dp\n")
+                    .append("import androidx.compose.ui.viewinterop.AndroidView\n");
+        }
+
+        String navContent;
+        if (composeAds) {
+            navContent = "                Box(modifier = Modifier.fillMaxSize()) {\n" +
+                    "                    NavHost(navController = navController, startDestination = \"" + startRoute + "\", modifier = Modifier.fillMaxSize().padding(bottom = 56.dp)) {\n" +
+                    routes +
+                    "                    }\n" +
+                    "                    AndroidView(factory = { context -> ZxAdsHelper.createBannerView(context) }, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().wrapContentHeight())\n" +
+                    "                }\n";
+        } else {
+            navContent = "                NavHost(navController = navController, startDestination = \"" + startRoute + "\") {\n" + routes + "                }\n";
+        }
+
         write(new File(ktDir, "MainActivity.kt"),
                 "package " + pkg + "\n\n" +
                 "import android.os.Bundle\n" +
@@ -163,13 +213,12 @@ public final class ComposeCodeGenerator {
                 "class MainActivity : ComponentActivity() {\n" +
                 "    override fun onCreate(savedInstanceState: Bundle?) {\n" +
                 "        super.onCreate(savedInstanceState)\n" +
+                (composeAds ? "        ZxAdsHelper.init(this)\n" : "") +
                 "        enableEdgeToEdge()\n" +
                 "        setContent {\n" +
                 "            ZxTheme {\n" +
                 "                val navController = rememberNavController()\n" +
-                "                NavHost(navController = navController, startDestination = \"" + startRoute + "\") {\n" +
-                routes +
-                "                }\n" +
+                navContent +
                 "            }\n" +
                 "        }\n" +
                 "    }\n" +
@@ -484,6 +533,12 @@ public final class ComposeCodeGenerator {
     private static String esc(String s) {
         if (s == null) return "";
         return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
+    }
+
+    private static String escapeXml(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&apos;");
     }
 
     private static void write(File f, String content) throws Exception {

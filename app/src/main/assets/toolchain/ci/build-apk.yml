@@ -18,12 +18,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Ensure Android SDK 34 & Build Tools 34.0.0
+      - name: Ensure Android SDK 35 & Build Tools 35.0.0
         run: |
           SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle for generated projects without a wrapper
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.4'
 
       - name: Build APK (Debug or Signed Release)
         env:
@@ -35,6 +40,9 @@ jobs:
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
             ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/*.apk output.apk
+          elif [ -f "./build.gradle" ] || [ -f "./build.gradle.kts" ]; then
+            gradle assembleDebug
             cp app/build/outputs/apk/debug/*.apk output.apk
           else
             bash zx_build.sh
