@@ -234,4 +234,107 @@ public class ZxCoreUnitTest {
         assertTrue(names.contains("classes2.dex"));
         assertTrue(names.contains("AndroidManifest.xml"));
     }
+
+    @Test
+    public void buildErrorParserExtractsEcjAndAaptLocations() {
+        String ecjErr = "IllegalStateException: ECJ compilation failed:\n----------\n"
+                + "1. ERROR in /data/data/com.zxdesigner/files/builds/605/project_src/app/src/main/java/com/zx/smarthome/HomeActivity.java (at line 71)\n"
+                + "    w0.setText(\"Energy Usage: 4.2 kWh\");\n"
+                + "    ^^^^^^^^^^\n"
+                + "The method setText(String) is undefined for the type LinearLayout\n";
+        com.zxdesigner.builder.BuildErrorParser.ParsedError p = com.zxdesigner.builder.BuildErrorParser.parse(ecjErr, "", 0);
+        assertTrue(p.hasLocation());
+        assertEquals(71, p.lineNumber);
+        assertEquals("HomeActivity.java", p.shortFileName());
+        assertTrue(p.message.contains("setText"));
+
+        String aaptErr = "/tmp/res/values/strings.xml:12: error: resource not found";
+        com.zxdesigner.builder.BuildErrorParser.ParsedError p2 = com.zxdesigner.builder.BuildErrorParser.parse(aaptErr, "", 0);
+        assertTrue(p2.hasLocation());
+        assertEquals(12, p2.lineNumber);
+        assertEquals("strings.xml", p2.shortFileName());
+    }
+
+    @Test
+    public void allWidgetTypesCompileCleanlyWithEcj461() throws Throwable {
+        File ecjJar = new File("src/main/assets/toolchain/lib/ecj.jar");
+        File androidJar = new File("src/main/assets/toolchain/lib/android.jar");
+        File lambdaStubs = new File("src/main/assets/toolchain/lib/core-lambda-stubs.jar");
+        assertTrue(ecjJar.exists() && androidJar.exists());
+
+        ZxProject p = new ZxProject();
+        p.id = "605";
+        p.appName = "Smart Home All Widgets";
+        p.packageName = "com.zx.allwidgets";
+        p.projectFramework = ZxProject.FRAMEWORK_NATIVE_JAVA;
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+        ZxActivitySpec home = p.activities.get(3);
+        home.isStartActivity = true;
+        home.widgets.clear();
+
+        String[] allTypes = new String[]{
+                "TEXT", "BUTTON", "GRADIENT_BUTTON", "ANIMATED_BUTTON", "FLOATING_BUTTON",
+                "INPUT", "SWITCH", "CHECKBOX", "RADIO", "PROGRESS", "SEEKBAR", "RATING",
+                "IMAGE", "IMAGE_CARD", "ICON", "DIVIDER", "BANNER_CARD", "BASIC_CARD",
+                "PRODUCT_CARD", "PROFILE_CARD", "FEATURE_CARD", "CATEGORY_CARD", "GLASS_CARD",
+                "PREMIUM_BANNER", "CUSTOM_NAV", "HEADER", "MENU", "SEARCH", "CHIPS", "TABS",
+                "LISTVIEW", "GRIDVIEW", "BOTTOM_NAV", "FORM", "LOGIN_FORM", "API_DATA",
+                "FIREBASE_LOGIN", "FIREBASE_DATA", "SUPABASE_LOGIN", "SUPABASE_DATA"
+        };
+        for (int i = 0; i < allTypes.length; i++) {
+            ZxWidgetSpec w = new ZxWidgetSpec(allTypes[i], "BASIC", "W" + i, 16, i * 40, 300, 48);
+            w.setProp("title", "Title " + i);
+            w.setProp("subtitle", "Subtitle " + i);
+            w.setProp("text", "Text " + i);
+            home.widgets.add(w);
+        }
+
+        File out = Files.createTempDirectory("zx_allw_test").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+
+        // Minimal R.java stub matching layout IDs referenced by generated Activities
+        File rJava = new File(out, "app/src/main/java/com/zx/allwidgets/R.java");
+        StringBuilder rCode = new StringBuilder();
+        rCode.append("package com.zx.allwidgets;\npublic final class R {\n");
+        rCode.append("  public static final class id { public static final int zx_root = 1; public static final int zx_drawer_panel = 2; public static final int zx_drawer_scrim = 3; }\n");
+        rCode.append("  public static final class drawable { public static final int zx_icon_menu = 1; }\n");
+        rCode.append("  public static final class layout {\n");
+        for (ZxActivitySpec a : p.activities) {
+            String cn = ProjectCodeGenerator.sanitizeClassName(a.name);
+            String ln = "activity_" + cn.replaceAll("([a-z])([A-Z]+)", "$1_$2").toLowerCase();
+            rCode.append("    public static final int ").append(ln).append(" = 1;\n");
+        }
+        rCode.append("  }\n}\n");
+        Files.write(rJava.toPath(), rCode.toString().getBytes(StandardCharsets.UTF_8));
+
+        java.util.List<File> javaFiles = new java.util.ArrayList<>();
+        Files.walk(new File(out, "app/src/main/java").toPath())
+                .filter(fp -> fp.toString().endsWith(".java"))
+                .forEach(fp -> javaFiles.add(fp.toFile()));
+        File clsDir = new File(out, "cls");
+        clsDir.mkdirs();
+
+        java.util.List<String> args = new java.util.ArrayList<>();
+        args.add("-1.8");
+        args.add("-proc:none");
+        args.add("-nowarn");
+        args.add("-encoding");
+        args.add("UTF-8");
+        args.add("-bootclasspath");
+        args.add(androidJar.getAbsolutePath() + File.pathSeparator + lambdaStubs.getAbsolutePath());
+        args.add("-d");
+        args.add(clsDir.getAbsolutePath());
+        for (File jf : javaFiles) args.add(jf.getAbsolutePath());
+
+        java.net.URLClassLoader ecjCl = new java.net.URLClassLoader(new java.net.URL[]{ecjJar.toURI().toURL()});
+        Class<?> ecjMain = ecjCl.loadClass("org.eclipse.jdt.internal.compiler.batch.Main");
+        Class<?> progressCls = ecjCl.loadClass("org.eclipse.jdt.core.compiler.CompilationProgress");
+        java.io.StringWriter err = new java.io.StringWriter();
+        Object ok = ecjMain.getMethod("compile", String[].class, java.io.PrintWriter.class, java.io.PrintWriter.class, progressCls)
+                .invoke(null, args.toArray(new String[0]),
+                        new java.io.PrintWriter(new java.io.StringWriter(), true),
+                        new java.io.PrintWriter(err, true), null);
+        ecjCl.close();
+        assertEquals("ECJ failed compiling all 40 widget types:\n" + err, Boolean.TRUE, ok);
+    }
 }

@@ -4,6 +4,9 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,6 +17,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.zxdesigner.ZxApplication;
+import com.zxdesigner.codegen.CodeViewerActivity;
 import com.zxdesigner.diagnostics.DiagnosticsActivity;
 import com.zxdesigner.model.ZxProject;
 import com.zxdesigner.ui.BaseZxActivity;
@@ -24,26 +28,33 @@ import com.zxdesigner.util.UiKit;
 import java.io.File;
 
 /**
- * Screen 15 — Build APK screen with real 9-stage build pipeline, live logs,
- * built-in Auto-Fixer (Auto-Fix & Rebuild button), exact error unwrapping,
- * Copy Error, Copy Full Logs, Export ZIP, and Diagnostics.
+ * Screen 15 — Enhanced 9-Stage Build APK Dashboard:
+ * - Visual live 9-stage checklist (pending / active / passed / failed) + % readout
+ * - Color-coded live compiler logs (green ✓, amber WARN, red ERROR, cyan [Stage])
+ * - Smart Error-to-Editor Jump: parses exact ECJ/aapt2 file & line and opens
+ *   CodeViewerActivity right at that exact line with 1-tap Save & Rebuild
+ * - Auto-Fix & Rebuild (supports both fresh Canvas regeneration & edited-source mode)
  */
 public class BuildApkActivity extends BaseZxActivity {
     private ZxProject project;
-    private TextView stageTv, durationTv, logTv, errorCardTv, autoFixBadge;
-    private TextView autoFixMainBtn;
+    private TextView stageTv, pctTv, durationTv, logTv, errorCardTv, openErrLineBtn, autoFixMainBtn;
     private ProgressBar progressBar;
-    private LinearLayout errorPanel;
+    private LinearLayout errorPanel, stagesGrid;
+    private final TextView[] stageChips = new TextView[ApkBuilder.STAGES.length];
     private ScrollView logScroll;
-    private final StringBuilder logBuffer = new StringBuilder();
+    private final StringBuilder rawLogBuffer = new StringBuilder();
+    private final SpannableStringBuilder coloredLog = new SpannableStringBuilder();
     private String lastExactError = "";
+    private BuildErrorParser.ParsedError lastParsedError;
     private File lastExportedZip;
     private ApkBuilder activeBuilder;
+    private int currentStageIdx = -1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         String pid = getIntent().getStringExtra("project_id");
+        boolean useExistingSrc = getIntent().getBooleanExtra("use_existing_src", false);
         project = ZxApplication.get().projects().loadProject(pid);
         if (project == null) { finish(); return; }
 
@@ -59,35 +70,62 @@ public class BuildApkActivity extends BaseZxActivity {
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         int ph = Responsive.padH(this);
-        body.setPadding(ph, ColorUtil.dp(this, 14), ph, ColorUtil.dp(this, 14));
+        body.setPadding(ph, ColorUtil.dp(this, 12), ph, ColorUtil.dp(this, 12));
 
-        // Bold Material 3 Build Status Card
+        // Enhanced Material 3 Build Progress Card
         LinearLayout statusCard = UiKit.makeCard(this, true);
         LinearLayout stHead = new LinearLayout(this);
         stHead.setOrientation(LinearLayout.HORIZONTAL);
         stHead.setGravity(Gravity.CENTER_VERTICAL);
-        autoFixBadge = UiKit.badge(this, "✦ AUTO-FIXER ON", UiKit.NEON);
-        stHead.addView(autoFixBadge);
+        stHead.addView(UiKit.badge(this, "✦ AUTO-FIXER ON", UiKit.NEON));
         View sp = new View(this);
         stHead.addView(sp, new LinearLayout.LayoutParams(0, 1, 1f));
-        stHead.addView(UiKit.label(this, "ECJ 4.6.1 • D8", Responsive.safeSp(this, 11f), UiKit.CYAN, true));
+        pctTv = UiKit.label(this, "0%", Responsive.safeSp(this, 16f), UiKit.NEON, true);
+        stHead.addView(pctTv);
         statusCard.addView(stHead);
 
-        stageTv = UiKit.label(this, "Ready to compile...", 18f, Color.WHITE, true);
-        stageTv.setPadding(0, ColorUtil.dp(this, 10), 0, ColorUtil.dp(this, 2));
+        stageTv = UiKit.label(this, "Ready to compile...", 17.5f, Color.WHITE, true);
+        stageTv.setPadding(0, ColorUtil.dp(this, 8), 0, ColorUtil.dp(this, 2));
         statusCard.addView(stageTv);
 
-        durationTv = UiKit.label(this, "9-stage pipeline • real logs, auto-fixer & verification", 12.5f, UiKit.TEXT_SECONDARY, false);
-        durationTv.setPadding(0, 0, 0, ColorUtil.dp(this, 12));
+        durationTv = UiKit.label(this, useExistingSrc ? "Building with your Code Editor fixes..." : "9-stage pipeline • ECJ 4.6.1 • D8/R8 • Multi-DEX",
+                12f, UiKit.TEXT_SECONDARY, false);
+        durationTv.setPadding(0, 0, 0, ColorUtil.dp(this, 10));
         statusCard.addView(durationTv);
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(100);
         progressBar.getProgressDrawable().setColorFilter(UiKit.NEON, android.graphics.PorterDuff.Mode.SRC_IN);
         statusCard.addView(progressBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ColorUtil.dp(this, 10)));
+
+        // Compact 9-stage live status strip (3x3 grid)
+        stagesGrid = new LinearLayout(this);
+        stagesGrid.setOrientation(LinearLayout.VERTICAL);
+        stagesGrid.setPadding(0, ColorUtil.dp(this, 10), 0, 0);
+        String[] shortNames = new String[]{"Validate", "Activities", "Widgets", "aapt2 Res", "Deps", "ECJ Java", "D8 DEX", "Sign", "Verify"};
+        for (int r = 0; r < 3; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 3; c++) {
+                int idx = r * 3 + c;
+                TextView chip = new TextView(this);
+                chip.setText("○ " + shortNames[idx]);
+                chip.setTextSize(Responsive.safeSp(this, 10.5f));
+                chip.setTypeface(Typeface.DEFAULT_BOLD);
+                chip.setTextColor(UiKit.TEXT_MUTED);
+                chip.setPadding(ColorUtil.dp(this, 6), ColorUtil.dp(this, 4), ColorUtil.dp(this, 6), ColorUtil.dp(this, 4));
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                clp.rightMargin = c < 2 ? ColorUtil.dp(this, 4) : 0;
+                clp.bottomMargin = ColorUtil.dp(this, 4);
+                stageChips[idx] = chip;
+                row.addView(chip, clp);
+            }
+            stagesGrid.addView(row);
+        }
+        statusCard.addView(stagesGrid);
         body.addView(statusCard);
 
-        // Error Panel with Auto-Fix & Retry CTA (hidden until real failure occurs)
+        // Smart Error Panel with 1-tap Jump to Exact Line in Visual Code Editor!
         errorPanel = new LinearLayout(this);
         errorPanel.setOrientation(LinearLayout.VERTICAL);
         errorPanel.setVisibility(View.GONE);
@@ -95,18 +133,21 @@ public class BuildApkActivity extends BaseZxActivity {
         int ep = ColorUtil.dp(this, 14);
         errorPanel.setPadding(ep, ep, ep, ep);
         errorPanel.addView(UiKit.label(this, "Build Error Details", 14.5f, UiKit.RED, true));
-        errorCardTv = UiKit.label(this, "", 12.5f, Color.parseColor("#FFD2D6"), false);
+        errorCardTv = UiKit.label(this, "", 12f, Color.parseColor("#FFD2D6"), false);
         errorCardTv.setPadding(0, ColorUtil.dp(this, 4), 0, ColorUtil.dp(this, 10));
         errorPanel.addView(errorCardTv);
 
-        TextView autoFixBtn = UiKit.primaryButton(this, "✦ Auto-Fix & Rebuild", v -> startBuild(true));
+        openErrLineBtn = UiKit.primaryButton(this, "✎ Open Error Line in Code Editor", v -> openErrorInCodeEditor());
+        errorPanel.addView(openErrLineBtn);
+
+        TextView autoFixBtn = UiKit.secondaryButton(this, "✦ Auto-Fix & Regenerate APK", v -> startBuild(true, false));
         errorPanel.addView(autoFixBtn);
 
         LinearLayout errBtns = new LinearLayout(this);
         errBtns.setOrientation(LinearLayout.HORIZONTAL);
-        errBtns.setPadding(0, ColorUtil.dp(this, 4), 0, 0);
+        errBtns.setPadding(0, ColorUtil.dp(this, 2), 0, 0);
         errBtns.addView(errChip("Copy Error", () -> UiKit.copyToClipboard(this, "Build Error", lastExactError)));
-        errBtns.addView(errChip("Copy Logs", () -> UiKit.copyToClipboard(this, "Build Logs", logBuffer.toString())));
+        errBtns.addView(errChip("Copy Logs", () -> UiKit.copyToClipboard(this, "Build Logs", rawLogBuffer.toString())));
         errBtns.addView(errChip("Export ZIP", () -> {
             if (lastExportedZip != null && lastExportedZip.exists()) {
                 UiKit.shareFile(this, lastExportedZip, "application/zip", "Export ZX Project ZIP");
@@ -116,24 +157,15 @@ public class BuildApkActivity extends BaseZxActivity {
         }));
         errorPanel.addView(errBtns);
         LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        elp.bottomMargin = ColorUtil.dp(this, 10);
+        elp.bottomMargin = ColorUtil.dp(this, 8);
         body.addView(errorPanel, elp);
 
         body.addView(UiKit.sectionLabel(this, "Live Build Logs"));
         logScroll = new ScrollView(this);
         logScroll.setBackground(ColorUtil.roundRect(Color.parseColor("#030507"), ColorUtil.dp(this, 14), ColorUtil.dp(this, 1), UiKit.STROKE));
-
-        // ALWAYS-VISIBLE Auto-Fixer CTA: user asked that on any build failure one tap on
-        // Auto-Fix repairs the project (package, manifest, toolchain, classpath) and rebuilds.
-        autoFixMainBtn = UiKit.primaryButton(this, "✦ Auto-Fix & Build APK", v -> startBuild(true));
-        LinearLayout.LayoutParams afLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        afLp.topMargin = ColorUtil.dp(this, 12);
-        afLp.bottomMargin = ColorUtil.dp(this, 10);
-        body.addView(autoFixMainBtn, afLp);
-
         logTv = new TextView(this);
         logTv.setTypeface(Typeface.MONOSPACE);
-        logTv.setTextSize(Responsive.safeSp(this, 11.5f));
+        logTv.setTextSize(Responsive.safeSp(this, 11f));
         logTv.setTextColor(UiKit.TEXT_PRIMARY);
         logTv.setLineSpacing(ColorUtil.dp(this, 2), 1f);
         int lp = ColorUtil.dp(this, 12);
@@ -141,69 +173,126 @@ public class BuildApkActivity extends BaseZxActivity {
         logScroll.addView(logTv);
         body.addView(logScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
+        autoFixMainBtn = UiKit.primaryButton(this, "✦ Auto-Fix & Build APK", v -> startBuild(true, false));
         LinearLayout bottomRow = UiKit.makeResponsivePair(this,
-                UiKit.secondaryButton(this, "Copy Logs", v -> UiKit.copyToClipboard(this, "Full Build Logs", logBuffer.toString())),
-                UiKit.primaryButton(this, "✦ Auto-Fix & Build", v -> startBuild(true)),
-                1f, 1.3f);
-        bottomRow.setPadding(0, ColorUtil.dp(this, 12), 0, 0);
+                UiKit.secondaryButton(this, "Open Code", v -> {
+                    Intent ci = new Intent(this, CodeViewerActivity.class);
+                    ci.putExtra("project_id", project.id);
+                    startActivity(ci);
+                }),
+                autoFixMainBtn, 0.85f, 1.35f);
+        bottomRow.setPadding(0, ColorUtil.dp(this, 10), 0, 0);
         body.addView(bottomRow);
 
         root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
 
-        startBuild(false);
+        startBuild(false, useExistingSrc);
     }
 
-    private void startBuild(boolean forceAutoFix) {
-        logBuffer.setLength(0);
+    private void updateStageStrip(int activeIdx, boolean failed) {
+        String[] shortNames = new String[]{"Validate", "Activities", "Widgets", "aapt2 Res", "Deps", "ECJ Java", "D8 DEX", "Sign", "Verify"};
+        for (int i = 0; i < stageChips.length; i++) {
+            TextView tv = stageChips[i];
+            if (tv == null) continue;
+            if (failed && i == activeIdx) {
+                tv.setText("✕ " + shortNames[i]);
+                tv.setTextColor(UiKit.RED);
+            } else if (i < activeIdx) {
+                tv.setText("✓ " + shortNames[i]);
+                tv.setTextColor(UiKit.NEON);
+            } else if (i == activeIdx) {
+                tv.setText("● " + shortNames[i]);
+                tv.setTextColor(UiKit.CYAN);
+            } else {
+                tv.setText("○ " + shortNames[i]);
+                tv.setTextColor(UiKit.TEXT_MUTED);
+            }
+        }
+    }
+
+    private void openErrorInCodeEditor() {
+        Intent i = new Intent(this, CodeViewerActivity.class);
+        i.putExtra("project_id", project.id);
+        if (lastParsedError != null) {
+            i.putExtra("error_file_path", lastParsedError.filePath);
+            i.putExtra("error_line", lastParsedError.lineNumber);
+            i.putExtra("error_message", lastParsedError.message);
+        }
+        startActivity(i);
+    }
+
+    private void appendColoredLog(String line, boolean isError, boolean isWarning) {
+        rawLogBuffer.append(line).append('\n');
+        int start = coloredLog.length();
+        coloredLog.append(line).append('\n');
+        int color = UiKit.TEXT_PRIMARY;
+        if (isError || line.startsWith("ERROR:")) color = UiKit.RED;
+        else if (isWarning || line.startsWith("WARN:") || line.contains("✦")) color = UiKit.AMBER;
+        else if (line.trim().startsWith("✓")) color = UiKit.NEON;
+        else if (line.startsWith("[")) color = UiKit.CYAN;
+        coloredLog.setSpan(new ForegroundColorSpan(color), start, coloredLog.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        logTv.setText(coloredLog);
+        logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void startBuild(boolean forceAutoFix, boolean useExistingSrc) {
+        rawLogBuffer.setLength(0);
+        coloredLog.clear();
         logTv.setText("");
         errorPanel.setVisibility(View.GONE);
         progressBar.setProgress(0);
-        stageTv.setText(forceAutoFix ? "Running Auto-Fixer..." : "Starting build...");
+        pctTv.setText("0%");
+        currentStageIdx = 0;
+        updateStageStrip(0, false);
+        autoFixMainBtn.clearAnimation();
+        autoFixMainBtn.setText("✦ Auto-Fix & Build APK");
+        stageTv.setText(useExistingSrc ? "Compiling your edited code..." : forceAutoFix ? "Running Auto-Fixer..." : "Starting build...");
         if (activeBuilder != null) activeBuilder.cancel();
         activeBuilder = new ApkBuilder();
 
-        new Thread(() -> activeBuilder.runBuild(this, project, ZxApplication.get().toolchain(), forceAutoFix, new ApkBuilder.BuildListener() {
+        new Thread(() -> activeBuilder.runBuild(this, project, ZxApplication.get().toolchain(), forceAutoFix, useExistingSrc, new ApkBuilder.BuildListener() {
             @Override public void onStageChanged(int idx, String stageName, int pct) {
                 runOnUiThread(() -> {
+                    currentStageIdx = idx;
                     stageTv.setText(stageName);
                     progressBar.setProgress(pct);
+                    pctTv.setText(pct + "%");
+                    updateStageStrip(idx, false);
                 });
             }
 
             @Override public void onLog(String line, boolean isError, boolean isWarning) {
-                runOnUiThread(() -> {
-                    logBuffer.append(line).append('\n');
-                    logTv.setText(logBuffer.toString());
-                    logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
-                });
+                runOnUiThread(() -> appendColoredLog(line, isError, isWarning));
             }
 
             @Override public void onFailed(String exactError, String fileHint, int lineHint, String fullLog, long durationMs) {
                 runOnUiThread(() -> {
                     lastExactError = exactError + (fileHint.isEmpty() ? "" : "\nFile: " + fileHint + (lineHint > 0 ? ":" + lineHint : ""));
+                    lastParsedError = BuildErrorParser.parse(exactError, fileHint, lineHint);
                     File possibleZip = new File(getFilesDir(), "exports/" + project.appName.trim().toLowerCase().replaceAll("[^a-z0-9]+", "_") + "_zx_project.zip");
                     if (possibleZip.exists()) lastExportedZip = possibleZip;
-                    stageTv.setText("Build Stopped — Tap Auto-Fix Below");
+                    updateStageStrip(Math.max(0, currentStageIdx), true);
+                    stageTv.setText("Build Stopped — Fix or Auto-Fix");
                     durationTv.setText("Duration: " + String.format("%.2fs", durationMs / 1000.0));
                     errorCardTv.setText(lastExactError);
-                    errorPanel.setVisibility(View.VISIBLE);
-                    // Pulse the always-visible Auto-Fix button so the recovery action is obvious.
-                    if (autoFixMainBtn != null) {
-                        autoFixMainBtn.setText("✦ Tap Here: Auto-Fix & Rebuild");
-                        android.view.animation.Animation pulse = android.view.animation.AnimationUtils.loadAnimation(
-                                BuildApkActivity.this, android.R.anim.fade_in);
-                        pulse.setRepeatCount(android.view.animation.Animation.INFINITE);
-                        pulse.setRepeatMode(android.view.animation.Animation.REVERSE);
-                        pulse.setDuration(700);
-                        autoFixMainBtn.startAnimation(pulse);
+                    if (lastParsedError.hasLocation()) {
+                        openErrLineBtn.setText("✎ Fix Line " + lastParsedError.lineNumber + " in " + lastParsedError.shortFileName());
+                        openErrLineBtn.setVisibility(View.VISIBLE);
+                    } else {
+                        openErrLineBtn.setText("✎ Open Code Editor");
+                        openErrLineBtn.setVisibility(View.VISIBLE);
                     }
+                    errorPanel.setVisibility(View.VISIBLE);
+                    autoFixMainBtn.setText("✦ Tap Here: Auto-Fix & Rebuild");
                 });
             }
 
             @Override public void onSuccess(File apkFile, File exportedZip, long durationMs, String summary) {
                 runOnUiThread(() -> {
                     progressBar.setProgress(100);
+                    pctTv.setText("100%");
+                    updateStageStrip(ApkBuilder.STAGES.length, false);
                     stageTv.setText("Build Verified!");
                     durationTv.setText("Completed in " + String.format("%.2fs", durationMs / 1000.0));
                     Intent i = new Intent(BuildApkActivity.this, ApkSuccessActivity.class);

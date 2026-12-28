@@ -1215,16 +1215,16 @@ public final class ProjectCodeGenerator {
                 sb.append("        ").append(var).append("Bg.setStroke((int)d, Color.parseColor(\"#28313E\"));\n");
                 sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
                 sb.append("        TextView ").append(var).append("T = new TextView(this);\n");
-                sb.append("        ").append(var).append(".setText(\"").append(title).append("\");\n");
-                sb.append("        ").append(var).append(".setTextColor(Color.WHITE);\n");
-                sb.append("        ").append(var).append(".setTextSize(16f);\n");
-                sb.append("        ").append(var).append(".setTypeface(Typeface.DEFAULT_BOLD);\n");
+                sb.append("        ").append(var).append("T.setText(\"").append(title).append("\");\n");
+                sb.append("        ").append(var).append("T.setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append("T.setTextSize(16f);\n");
+                sb.append("        ").append(var).append("T.setTypeface(Typeface.DEFAULT_BOLD);\n");
                 sb.append("        ").append(var).append(".addView(").append(var).append("T);\n");
                 if (!sub.isEmpty()) {
                     sb.append("        TextView ").append(var).append("S = new TextView(this);\n");
-                    sb.append("        ").append(var).append(".setText(\"").append(sub).append("\");\n");
-                    sb.append("        ").append(var).append(".setTextColor(Color.parseColor(\"#9AA4B2\"));\n");
-                    sb.append("        ").append(var).append(".setTextSize(13f);\n");
+                    sb.append("        ").append(var).append("S.setText(\"").append(sub).append("\");\n");
+                    sb.append("        ").append(var).append("S.setTextColor(Color.parseColor(\"#9AA4B2\"));\n");
+                    sb.append("        ").append(var).append("S.setTextSize(13f);\n");
                     sb.append("        ").append(var).append(".addView(").append(var).append("S);\n");
                 }
                 sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");

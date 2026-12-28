@@ -49,6 +49,10 @@ public class ApkBuilder {
     }
 
     public void runBuild(Context ctx, ZxProject project, ToolchainManager toolchain, boolean forceAutoFix, BuildListener listener) {
+        runBuild(ctx, project, toolchain, forceAutoFix, false, listener);
+    }
+
+    public void runBuild(Context ctx, ZxProject project, ToolchainManager toolchain, boolean forceAutoFix, boolean useExistingSrc, BuildListener listener) {
         long start = System.currentTimeMillis();
         StringBuilder fullLog = new StringBuilder();
         File buildRoot = project != null ? new File(ctx.getFilesDir(), "builds/" + project.id) : null;
@@ -116,12 +120,18 @@ public class ApkBuilder {
 
             if (cancelled) { fail(listener, fullLog, start, "Build cancelled by user.", "", 0); return; }
 
-            // Stage 2 & 3: Activity & Widget Generation
-            stage(listener, fullLog, 1, 20, "Generating Java Activities & AndroidManifest.xml...");
-            ProjectCodeGenerator.GeneratedOutput gen = ProjectCodeGenerator.generateProject(ctx, project, srcRoot);
-            log(listener, fullLog, "✓ Generated " + gen.activityCount + " activities and " + gen.files.size() + " files.", false, false);
-
-            stage(listener, fullLog, 2, 34, "Generating XML layouts & widget bindings (" + gen.widgetCount + " widgets)...");
+            // Stage 2 & 3: Activity & Widget Generation (skip overwriting when user edited source files in Visual Code Editor)
+            boolean reuseEdited = useExistingSrc && srcRoot != null && new File(srcRoot, "app/src/main/AndroidManifest.xml").exists();
+            if (reuseEdited) {
+                stage(listener, fullLog, 1, 20, "Keeping your saved Code Editor changes...");
+                log(listener, fullLog, "✓ Compiling directly from edited project_src/ (custom fixes preserved).", false, false);
+                stage(listener, fullLog, 2, 34, "Packaging edited source files & widgets...");
+            } else {
+                stage(listener, fullLog, 1, 20, "Generating Java Activities & AndroidManifest.xml...");
+                ProjectCodeGenerator.GeneratedOutput gen = ProjectCodeGenerator.generateProject(ctx, project, srcRoot);
+                log(listener, fullLog, "✓ Generated " + gen.activityCount + " activities and " + gen.files.size() + " files.", false, false);
+                stage(listener, fullLog, 2, 34, "Generating XML layouts & widget bindings (" + gen.widgetCount + " widgets)...");
+            }
             File exportDir = new File(ctx.getFilesDir(), "exports");
             if (!exportDir.exists()) exportDir.mkdirs();
             File zipOut = new File(exportDir, sanitizeFile(project.appName) + "_zx_project.zip");

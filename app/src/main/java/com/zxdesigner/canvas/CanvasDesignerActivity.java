@@ -277,6 +277,14 @@ public class CanvasDesignerActivity extends BaseZxActivity {
             Toast.makeText(this, "Pasted " + pasted.label, Toast.LENGTH_SHORT).show();
         }));
 
+        strip.addView(miniTool("Code", () -> {
+            save();
+            Intent ci = new Intent(this, com.zxdesigner.codegen.CodeViewerActivity.class);
+            ci.putExtra("project_id", project.id);
+            ci.putExtra("focus_class", com.zxdesigner.codegen.ProjectCodeGenerator.sanitizeClassName(activity.name));
+            startActivity(ci);
+        }));
+
         TextView buildPill = UiKit.badge(this, "BUILD APK", UiKit.NEON);
         LinearLayout.LayoutParams bpLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         bpLp.leftMargin = ColorUtil.dp(this, 8);
