@@ -306,8 +306,62 @@ public class BackendManagerActivity extends BaseZxActivity {
 
     private void renderAutoSummary() {
         autoSummaryArea.removeAllViews();
-        BackendCodeGenerator.BackendSummary summary = BackendCodeGenerator.describe(project);
+        ZxBackendSpec b = project.backend;
 
+        // Ads System Card (Google AdMob, Unity Ads, AppLovin, Custom)
+        LinearLayout adsCard = UiKit.makeCard(this, b.adsEnabled);
+        adsCard.addView(makeHeaderRow("💰", UiKit.AMBER,
+                "Ads Monetization SDK", "Auto-wires ZxAdsHelper, AD_ID permission & Gradle SDK"));
+        addServiceCheck(adsCard, "📢", "Enable Ads System", "Adds Banner, Interstitial & Rewarded ad helpers", b.adsEnabled,
+                checked -> { b.adsEnabled = checked; saveAndSync(); renderAutoSummary(); });
+        if (b.adsEnabled) {
+            LinearLayout provRow = new LinearLayout(this);
+            provRow.setOrientation(LinearLayout.HORIZONTAL);
+            provRow.setPadding(0, ColorUtil.dp(this, 6), 0, ColorUtil.dp(this, 8));
+            String[] provs = new String[]{ZxBackendSpec.ADS_ADMOB, ZxBackendSpec.ADS_UNITY, ZxBackendSpec.ADS_APPLOVIN, ZxBackendSpec.ADS_CUSTOM};
+            for (String pv : provs) {
+                boolean active = pv.equals(b.adsProvider);
+                TextView chip = UiKit.badge(this, pv, active ? UiKit.AMBER : UiKit.TEXT_SECONDARY);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.rightMargin = ColorUtil.dp(this, 6);
+                chip.setOnClickListener(v -> { b.adsProvider = pv; saveAndSync(); renderAutoSummary(); });
+                provRow.addView(chip, lp);
+            }
+            adsCard.addView(provRow);
+            if (ZxBackendSpec.ADS_ADMOB.equals(b.adsProvider)) {
+                EditText appIdEt = UiKit.makeInput(this, "AdMob App ID (test prefilled)", b.admobAppId, 0);
+                adsCard.addView(appIdEt);
+                adsCard.addView(UiKit.secondaryButton(this, "Save AdMob ID", v -> {
+                    b.admobAppId = appIdEt.getText().toString().trim();
+                    saveAndSync();
+                    showStatus("✓ Saved AdMob App ID & manifest meta-data.", true);
+                }));
+            } else if (ZxBackendSpec.ADS_UNITY.equals(b.adsProvider)) {
+                EditText uIdEt = UiKit.makeInput(this, "Unity Game ID", b.unityGameId, 0);
+                adsCard.addView(uIdEt);
+                adsCard.addView(UiKit.secondaryButton(this, "Save Unity Game ID", v -> {
+                    b.unityGameId = uIdEt.getText().toString().trim();
+                    saveAndSync();
+                    showStatus("✓ Saved Unity Ads Game ID.", true);
+                }));
+            }
+            addServiceCheck(adsCard, "🧪", "Test Ads Mode", "Uses safe test banners/popups (recommended during dev)", b.adsTestMode,
+                    checked -> { b.adsTestMode = checked; saveAndSync(); });
+        }
+        autoSummaryArea.addView(adsCard);
+
+        // Smart Components Card (Material 3 + Auto-Auth)
+        LinearLayout smartCard = UiKit.makeCard(this, false);
+        smartCard.addView(makeHeaderRow("✨", UiKit.PURPLE,
+                "Smart Auto-Components", "Automatically imports dependencies & connects screens"));
+        addServiceCheck(smartCard, "🎨", "Material 3 Components", "Auto-adds material:1.12.0 dep & component", b.material3Enabled,
+                checked -> { b.material3Enabled = checked; saveAndSync(); renderAutoSummary(); });
+        addServiceCheck(smartCard, "🔐", "Auto-Detect Login → Home", "Auto-wires Auth button, SharedPrefs session & Home nav", b.autoDetectAuthScreens,
+                checked -> { b.autoDetectAuthScreens = checked; saveAndSync(); });
+        autoSummaryArea.addView(smartCard);
+
+        // Auto-Setup Summary Card
+        BackendCodeGenerator.BackendSummary summary = BackendCodeGenerator.describe(project);
         LinearLayout card = UiKit.makeCard(this, true);
         card.addView(makeHeaderRow("⚙", UiKit.NEON,
                 "Auto-Setup Summary ✓", summary.summaryLine));
@@ -321,9 +375,15 @@ public class BackendManagerActivity extends BaseZxActivity {
             addSummaryLine(card, "Gradle Deps", summary.autoGradleDeps.size() + " package(s) auto-added");
         }
 
+        TextView guideBtn = UiKit.secondaryButton(this, "🧭 Open Step-by-Step Setup Guide", v -> {
+            Intent i = new Intent(this, SetupGuideActivity.class);
+            i.putExtra("project_id", project.id);
+            startActivity(i);
+        });
+        ((LinearLayout.LayoutParams) guideBtn.getLayoutParams()).topMargin = ColorUtil.dp(this, 10);
+        card.addView(guideBtn);
+
         TextView genBtn = UiKit.primaryButton(this, "⚡ Auto-Generate Code & Open Editor", v -> autoGenerateAndOpenCode());
-        LinearLayout.LayoutParams glp = (LinearLayout.LayoutParams) genBtn.getLayoutParams();
-        glp.topMargin = ColorUtil.dp(this, 10);
         card.addView(genBtn);
         autoSummaryArea.addView(card);
     }

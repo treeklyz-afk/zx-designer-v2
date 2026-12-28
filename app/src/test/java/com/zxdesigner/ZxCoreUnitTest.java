@@ -598,4 +598,103 @@ public class ZxCoreUnitTest {
             }
         }
     }
+
+    @Test
+    public void splashWithLegacyUnboundEmailPasswordSnippetCompilesCleanly() throws Throwable {
+        // Exact reproduction of user project #606 (com.mesell) SplashActivity.java:117 error!
+        ZxProject p = new ZxProject();
+        p.id = "606";
+        p.appName = "MeSell";
+        p.packageName = "com.mesell";
+        p.backend.type = com.zxdesigner.model.ZxBackendSpec.TYPE_FIREBASE;
+        p.backend.firebaseAuth = true;
+        p.backend.firebaseRealtimeDb = true;
+        p.backend.adsEnabled = true;
+        p.backend.adsProvider = com.zxdesigner.model.ZxBackendSpec.ADS_ADMOB;
+        p.backend.material3Enabled = true;
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+
+        ZxActivitySpec splash = p.activities.get(0);
+        ZxEventLogic onCreate = splash.getOrCreateEvent("onCreate", "onCreate");
+        onCreate.blocks.add(new ZxLogicBlock("ADD_SOURCE_DIRECTLY", "Core", "#00FF87",
+                "ZxFirebaseHelper.login(this, email, password, (ok, msg) -> {\n"
+                        + "    if (ok) ZxUiHelper.switchActivity(this, \"HomeActivity\");\n"
+                        + "    else ZxUiHelper.showDialog(this, \"Failed\", msg, \"OK\", null);\n"
+                        + "});", ""));
+
+        File out = Files.createTempDirectory("zx_606_repro").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+
+        // Verify SharedPreferences, Ads & Material 3 auto-wired
+        boolean hasPrefs = false, hasAds = false, hasM3 = false;
+        for (com.zxdesigner.model.ZxComponentSpec c : p.components) {
+            if ("prefs".equals(c.name)) hasPrefs = true;
+            if ("ads".equals(c.name)) hasAds = true;
+            if ("material3".equals(c.name)) hasM3 = true;
+        }
+        assertTrue("SharedPreferences must auto-add when Firebase is ON", hasPrefs);
+        assertTrue("Ads component must auto-add when Ads is ON", hasAds);
+        assertTrue("Material3 component must auto-add when Material3 is ON", hasM3);
+        assertTrue(new File(out, "app/src/main/java/com/mesell/ZxAdsHelper.java").exists());
+        String mf = new String(Files.readAllBytes(new File(out, "app/src/main/AndroidManifest.xml").toPath()), StandardCharsets.UTF_8);
+        assertTrue(mf.contains("com.google.android.gms.ads.APPLICATION_ID"));
+        assertTrue(mf.contains("com.google.android.gms.permission.AD_ID"));
+        String gradle = new String(Files.readAllBytes(new File(out, "app/build.gradle").toPath()), StandardCharsets.UTF_8);
+        assertTrue(gradle.contains("play-services-ads:23.6.0"));
+        assertTrue(gradle.contains("material:1.12.0"));
+
+        compileProjectWithEcj(out, p, "project #606 com.mesell reproduction");
+    }
+
+    @Test
+    public void loginScreenAutoWiresFirebaseAuthAndHomeNavigationAndCompiles() throws Throwable {
+        ZxProject p = new ZxProject();
+        p.id = "902";
+        p.appName = "Auto Auth Shop";
+        p.packageName = "com.zx.autoauth";
+        p.backend.type = com.zxdesigner.model.ZxBackendSpec.TYPE_FIREBASE;
+        p.backend.firebaseAuth = true;
+        p.backend.autoDetectAuthScreens = true;
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+        ZxActivitySpec login = p.activities.get(1);
+        ZxWidgetSpec btn = new ZxWidgetSpec("BUTTON", "BASIC", "Login", 20, 200, 260, 48);
+        btn.setProp("text", "Login");
+        login.widgets.add(btn);
+
+        File out = Files.createTempDirectory("zx_autoauth_test").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+
+        String loginJava = new String(Files.readAllBytes(new File(out, "app/src/main/java/com/zx/autoauth/LoginActivity.java").toPath()), StandardCharsets.UTF_8);
+        assertTrue("Expected auto-wired ZxUiHelper.login", loginJava.contains("ZxUiHelper.login("));
+        assertTrue("Expected auto-saved session", loginJava.contains("saveUserSession("));
+        assertTrue("Expected auto-route to HomeActivity", loginJava.contains("HomeActivity.class"));
+        compileProjectWithEcj(out, p, "Auto-wired LoginActivity -> HomeActivity");
+    }
+
+    @Test
+    public void allNewSelfContainedSnippetsCompileWithEcj461() throws Throwable {
+        assertEquals(40, com.zxruntime.ZxSnippetCatalog.all().size());
+        ZxProject p = new ZxProject();
+        p.id = "903";
+        p.appName = "Snippets Test";
+        p.packageName = "com.zx.snipok";
+        p.backend.type = com.zxdesigner.model.ZxBackendSpec.TYPE_FIREBASE;
+        p.backend.firebaseAuth = true;
+        p.backend.adsEnabled = true;
+        p.backend.adsProvider = com.zxdesigner.model.ZxBackendSpec.ADS_ADMOB;
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+        ZxActivitySpec home = p.activities.get(3);
+        ZxEventLogic ev = home.getOrCreateEvent("onCreate", "onCreate");
+        for (com.zxruntime.ZxSnippetEntry s : com.zxruntime.ZxSnippetCatalog.all()) {
+            if ("Firebase Login Logic".equals(s.title) || "Firebase Sign Up Logic".equals(s.title)
+                    || "Firebase Reset Password".equals(s.title) || "Parse JSON Field".equals(s.title)
+                    || "Attach Ads Banner".equals(s.title) || "Show Interstitial Ad".equals(s.title)
+                    || "Show Rewarded Ad".equals(s.title)) {
+                ev.blocks.add(new ZxLogicBlock("ADD_SOURCE_DIRECTLY", "Core", "#00FF87", "{\n" + s.code + "\n}", ""));
+            }
+        }
+        File out = Files.createTempDirectory("zx_snips_ecj").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+        compileProjectWithEcj(out, p, "all fixed self-contained snippets");
+    }
 }

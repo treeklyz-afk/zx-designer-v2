@@ -1,20 +1,20 @@
 {
-  "schemaVersion": "2.9.0",
-  "total": 37,
+  "schemaVersion": "3.0.1-alpha",
+  "total": 40,
   "snippets": [
     {
       "title": "Firebase Login Logic",
       "category": "Firebase",
       "description": "Sign in with email/password using auto-wired ZxFirebaseHelper.",
       "imports": "import android.app.Activity;\nimport android.widget.Toast;",
-      "code": "ZxFirebaseHelper.login(this, email, password, (ok, msg) -> {\n    if (ok) {\n        ZxUiHelper.showDialog(this, \"Welcome!\", msg, \"Continue\", () -> ZxUiHelper.switchActivity(this, \"HomeActivity\"));\n    } else {\n        ZxUiHelper.showDialog(this, \"Login Failed\", msg, \"Retry\", null);\n    }\n});"
+      "code": "String email = ZxUiHelper.findInputText(zxViews, \"email\", ZxUiHelper.getSavedEmail(this));\nString password = ZxUiHelper.findInputText(zxViews, \"password\", \"\");\nZxFirebaseHelper.login(this, email, password, (ok, msg) -> {\n    if (ok) {\n        ZxUiHelper.saveUserSession(this, email, \"ok\");\n        ZxUiHelper.switchActivity(this, \"HomeActivity\");\n    } else {\n        ZxUiHelper.showDialog(this, \"Login Failed\", msg, \"Retry\", null);\n    }\n});"
     },
     {
       "title": "Firebase Sign Up Logic",
       "category": "Firebase",
       "description": "Create a new Firebase Auth account with validation.",
       "imports": "import android.app.Activity;",
-      "code": "ZxFirebaseHelper.signUp(this, fullName, email, password, (ok, msg) -> {\n    ZxUiHelper.showDialog(this, ok ? \"Account Created\" : \"Sign Up Error\", msg, \"OK\", null);\n});"
+      "code": "String fullName = ZxUiHelper.findInputText(zxViews, \"name\", \"User\");\nString email = ZxUiHelper.findInputText(zxViews, \"email\", \"\");\nString password = ZxUiHelper.findInputText(zxViews, \"password\", \"\");\nZxFirebaseHelper.signUp(this, fullName, email, password, (ok, msg) -> {\n    if (ok) ZxUiHelper.saveUserSession(this, email, \"ok\");\n    ZxUiHelper.showDialog(this, ok ? \"Account Created\" : \"Sign Up Error\", msg, \"OK\", null);\n});"
     },
     {
       "title": "Firebase RTDB Push",
@@ -35,7 +35,7 @@
       "category": "Firebase",
       "description": "Send password reset email via Identity Toolkit.",
       "imports": "",
-      "code": "ZxFirebaseHelper.resetPassword(this, email, (ok, msg) -> ZxUiHelper.toast(this, msg));"
+      "code": "String email = ZxUiHelper.findInputText(zxViews, \"email\", ZxUiHelper.getSavedEmail(this));\nZxFirebaseHelper.resetPassword(this, email, (ok, msg) -> ZxUiHelper.toast(this, msg));"
     },
     {
       "title": "Firebase Firestore GET",
@@ -56,14 +56,14 @@
       "category": "Supabase",
       "description": "Authenticate using GoTrue public anon key.",
       "imports": "",
-      "code": "ZxSupabaseHelper.signIn(this, email, password, (ok, msg) -> {\n    if (ok) ZxUiHelper.switchActivity(this, \"HomeActivity\");\n    else ZxUiHelper.showDialog(this, \"Login Error\", msg, \"OK\", null);\n});"
+      "code": "String email = ZxUiHelper.findInputText(zxViews, \"email\", ZxUiHelper.getSavedEmail(this));\nString password = ZxUiHelper.findInputText(zxViews, \"password\", \"\");\nZxSupabaseHelper.signIn(this, email, password, (ok, msg) -> {\n    if (ok) { ZxUiHelper.saveUserSession(this, email, \"ok\"); ZxUiHelper.switchActivity(this, \"HomeActivity\"); }\n    else ZxUiHelper.showDialog(this, \"Login Error\", msg, \"OK\", null);\n});"
     },
     {
       "title": "Supabase Sign Up",
       "category": "Supabase",
       "description": "Register user in Supabase Auth.",
       "imports": "",
-      "code": "ZxSupabaseHelper.signUp(this, name, email, password, (ok, msg) -> {\n    ZxUiHelper.showDialog(this, ok ? \"Success\" : \"Error\", msg, \"OK\", null);\n});"
+      "code": "String name = ZxUiHelper.findInputText(zxViews, \"name\", \"User\");\nString email = ZxUiHelper.findInputText(zxViews, \"email\", \"\");\nString password = ZxUiHelper.findInputText(zxViews, \"password\", \"\");\nZxSupabaseHelper.signUp(this, name, email, password, (ok, msg) -> {\n    if (ok) ZxUiHelper.saveUserSession(this, email, \"ok\");\n    ZxUiHelper.showDialog(this, ok ? \"Success\" : \"Error\", msg, \"OK\", null);\n});"
     },
     {
       "title": "Supabase Select Rows",
@@ -119,7 +119,7 @@
       "category": "Network",
       "description": "Safely extract a String key from JSON response.",
       "imports": "import org.json.JSONObject;",
-      "code": "String title = ZxUiHelper.parseJsonField(jsonResponse, \"title\");\nZxUiHelper.toast(this, title);"
+      "code": "String jsonResponse = ZxUiHelper.readPref(this, \"last_json\", \"{\\\"title\\\":\\\"ZX\\\"}\");\nString title = ZxUiHelper.parseJsonField(jsonResponse, \"title\");\nZxUiHelper.toast(this, title);"
     },
     {
       "title": "Dark-Neon Dialog Box",
@@ -260,6 +260,27 @@
       "description": "Material Components, OkHttp, Gson, RecyclerView.",
       "imports": "// build.gradle (Module :app)",
       "code": "implementation 'com.google.android.material:material:1.12.0'\nimplementation 'androidx.appcompat:appcompat:1.7.0'\nimplementation 'androidx.recyclerview:recyclerview:1.3.2'\nimplementation 'com.squareup.okhttp3:okhttp:4.12.0'\nimplementation 'com.google.code.gson:gson:2.11.0'"
+    },
+    {
+      "title": "Attach Ads Banner",
+      "category": "Ads",
+      "description": "Attach Google AdMob / Unity test banner at bottom of screen.",
+      "imports": "",
+      "code": "ZxAdsHelper.init(this);\nZxAdsHelper.attachBanner(this, (android.view.ViewGroup) findViewById(R.id.zx_root));"
+    },
+    {
+      "title": "Show Interstitial Ad",
+      "category": "Ads",
+      "description": "Show full-screen interstitial ad (safe test dialog on device).",
+      "imports": "",
+      "code": "ZxAdsHelper.showInterstitial(this);"
+    },
+    {
+      "title": "Show Rewarded Ad",
+      "category": "Ads",
+      "description": "Show rewarded ad with reward callback.",
+      "imports": "",
+      "code": "ZxAdsHelper.showRewarded(this, () -> ZxUiHelper.toast(this, \"Reward Earned!\"));"
     }
   ]
 }

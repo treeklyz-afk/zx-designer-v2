@@ -169,6 +169,11 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Interactive Backend, Auth, Database & Ads Setup Guide -->
+        <activity
+            android:name=".backend.SetupGuideActivity"
+            android:exported="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

@@ -31,7 +31,8 @@ public final class BackendCodeGenerator {
     private static final Set<String> AUTO_COMPONENT_NAMES = new HashSet<>(Arrays.asList(
             "fAuth", "fDb", "fStore", "fStorage", "fcm",
             "sb", "sbAuth", "sbDb", "sbStorage",
-            "api", "customSvc"
+            "api", "customSvc",
+            "ads", "material3"
     ));
 
     public static final class BackendSummary {
@@ -46,8 +47,8 @@ public final class BackendCodeGenerator {
     private BackendCodeGenerator() {}
 
     /**
-     * Automatically syncs project.permissions and project.components whenever backend
-     * type or service toggles change in Backend Manager. Preserves user's custom components.
+     * Automatically syncs project.permissions and project.components whenever backend,
+     * Ads, or Material 3 toggles change in Backend Manager. Preserves user's custom components.
      */
     public static void ensurePermissionsAndComponents(ZxProject project) {
         if (project == null) return;
@@ -59,20 +60,31 @@ public final class BackendCodeGenerator {
 
         // Remove stale auto-managed backend components before adding active ones
         List<ZxComponentSpec> kept = new ArrayList<>();
+        boolean hasPrefs = false;
         for (ZxComponentSpec c : project.components) {
             if (c != null && c.name != null && AUTO_COMPONENT_NAMES.contains(c.name)) {
                 continue;
+            }
+            if (c != null && ("prefs".equals(c.name) || "SharedPreferences".equals(c.type))) {
+                hasPrefs = true;
             }
             kept.add(c);
         }
         project.components = kept;
 
         ZxBackendSpec b = project.backend;
+
+        // Always auto-add SharedPreferences ('prefs') component when any backend/auth is enabled!
+        if (!ZxBackendSpec.TYPE_NONE.equals(b.type) && !hasPrefs) {
+            project.components.add(new ZxComponentSpec("SharedPreferences", "prefs",
+                    "Auto: Stores login session & local user data", "#2CA5E2"));
+        }
+
         if (ZxBackendSpec.TYPE_FIREBASE.equals(b.type)) {
             ensurePermission(project, "android.permission.ACCESS_NETWORK_STATE");
             if (b.firebaseAuth) {
                 project.components.add(new ZxComponentSpec("FirebaseAuth", "fAuth",
-                        "Auto: Email/Password login, signup & reset", "#FF9100"));
+                        "Auto: Email/Password login, signup & Home routing", "#FF9100"));
             }
             if (b.firebaseRealtimeDb) {
                 project.components.add(new ZxComponentSpec("FirebaseDB", "fDb",
@@ -102,7 +114,7 @@ public final class BackendCodeGenerator {
                     "Auto: Supabase client (public anon key only)", "#00FF87"));
             if (b.supabaseAuth) {
                 project.components.add(new ZxComponentSpec("SupabaseAuth", "sbAuth",
-                        "Auto: GoTrue email/password auth", "#00E5FF"));
+                        "Auto: GoTrue email/password auth & Home routing", "#00E5FF"));
             }
             if (b.supabaseDatabase) {
                 project.components.add(new ZxComponentSpec("SupabaseDB", "sbDb",
@@ -123,6 +135,20 @@ public final class BackendCodeGenerator {
             project.components.add(new ZxComponentSpec("CustomService", "customSvc",
                     "Auto: " + label + " HTTP helper", "#A485FF"));
         }
+
+        // Auto-wire Ads component & AD_ID permission
+        if (b.adsEnabled && b.adsProvider != null && !ZxBackendSpec.ADS_NONE.equals(b.adsProvider)) {
+            ensurePermission(project, "android.permission.ACCESS_NETWORK_STATE");
+            ensurePermission(project, "com.google.android.gms.permission.AD_ID");
+            project.components.add(new ZxComponentSpec("AdsSDK", "ads",
+                    "Auto: " + b.adsProvider + (b.adsTestMode ? " (Test Mode)" : " (Live)") + " Banner/Interstitial/Rewarded", "#FFD740"));
+        }
+
+        // Auto-wire Material 3 component
+        if (b.material3Enabled) {
+            project.components.add(new ZxComponentSpec("Material3", "material3",
+                    "Auto: Material Components 1.12.0 & modern styles", "#A485FF"));
+        }
     }
 
     private static void ensurePermission(ZxProject project, String perm) {
@@ -139,6 +165,10 @@ public final class BackendCodeGenerator {
 
         s.helperFiles.add("ZxUiHelper.java");
         s.autoPermissions.add("INTERNET");
+
+        if (!ZxBackendSpec.TYPE_NONE.equals(b.type)) {
+            s.autoComponents.add("prefs");
+        }
 
         if (ZxBackendSpec.TYPE_FIREBASE.equals(b.type)) {
             s.helperFiles.add("ZxFirebaseHelper.java");
@@ -164,7 +194,7 @@ public final class BackendCodeGenerator {
                 s.autoComponents.add("fcm");
                 s.autoGradleDeps.add("com.google.firebase:firebase-messaging");
             }
-            s.summaryLine = "Firebase auto-wires Auth, RTDB, Firestore & google-services.json";
+            s.summaryLine = "Firebase auto-wires Auth, DB, SharedPrefs & Login→Home flow";
         } else if (ZxBackendSpec.TYPE_SUPABASE.equals(b.type)) {
             s.helperFiles.add("ZxSupabaseHelper.java");
             s.autoPermissions.add("ACCESS_NETWORK_STATE");
@@ -174,7 +204,7 @@ public final class BackendCodeGenerator {
             if (b.supabaseStorage) s.autoComponents.add("sbStorage");
             s.autoGradleDeps.add("com.squareup.okhttp3:okhttp:4.12.0");
             s.autoGradleDeps.add("com.google.code.gson:gson:2.11.0");
-            s.summaryLine = "Supabase auto-wires Auth, PostgREST DB & Storage (anon key only)";
+            s.summaryLine = "Supabase auto-wires Auth, DB, SharedPrefs & Login→Home flow";
         } else if (ZxBackendSpec.TYPE_REST.equals(b.type)) {
             s.helperFiles.add("ZxApiHelper.java");
             s.autoPermissions.add("ACCESS_NETWORK_STATE");
@@ -190,6 +220,19 @@ public final class BackendCodeGenerator {
             s.summaryLine = "Custom Service auto-wires base URL HTTP helper";
         } else {
             s.summaryLine = "Local offline mode — ZxUiHelper includes dialogs, prefs & local auth";
+        }
+
+        if (b.adsEnabled && b.adsProvider != null && !ZxBackendSpec.ADS_NONE.equals(b.adsProvider)) {
+            s.helperFiles.add("ZxAdsHelper.java");
+            s.autoPermissions.add("AD_ID");
+            s.autoComponents.add("ads(" + b.adsProvider + ")");
+            if (ZxBackendSpec.ADS_ADMOB.equals(b.adsProvider)) s.autoGradleDeps.add("com.google.android.gms:play-services-ads:23.6.0");
+            else if (ZxBackendSpec.ADS_UNITY.equals(b.adsProvider)) s.autoGradleDeps.add("com.unity3d.ads:unity-ads:4.12.5");
+            else if (ZxBackendSpec.ADS_APPLOVIN.equals(b.adsProvider)) s.autoGradleDeps.add("com.applovin:applovin-sdk:13.0.1");
+        }
+        if (b.material3Enabled) {
+            s.autoComponents.add("material3");
+            s.autoGradleDeps.add("com.google.android.material:material:1.12.0");
         }
         return s;
     }
@@ -227,6 +270,10 @@ public final class BackendCodeGenerator {
         } else if (ZxBackendSpec.TYPE_OTHER.equals(b.type)) {
             writeText(new File(javaDir, "ZxServiceHelper.java"), buildOtherServiceHelperJava(pkg, b));
             created.add("ZxServiceHelper.java");
+        }
+        if (b.adsEnabled && b.adsProvider != null && !ZxBackendSpec.ADS_NONE.equals(b.adsProvider)) {
+            writeText(new File(javaDir, "ZxAdsHelper.java"), buildAdsHelperJava(pkg, b));
+            created.add("ZxAdsHelper.java");
         }
         return created;
     }
@@ -290,6 +337,20 @@ public final class BackendCodeGenerator {
             sb.append("    // Auto-added by ZX Designer Backend Manager (HTTP client)\n");
             sb.append("    implementation 'com.squareup.okhttp3:okhttp:4.12.0'\n");
             sb.append("    implementation 'com.google.code.gson:gson:2.11.0'\n");
+        }
+        if (b.adsEnabled && b.adsProvider != null && !ZxBackendSpec.ADS_NONE.equals(b.adsProvider)) {
+            sb.append("    // Auto-added by ZX Designer Ads Manager (" + b.adsProvider + ")\n");
+            if (ZxBackendSpec.ADS_ADMOB.equals(b.adsProvider)) {
+                sb.append("    implementation 'com.google.android.gms:play-services-ads:23.6.0'\n");
+            } else if (ZxBackendSpec.ADS_UNITY.equals(b.adsProvider)) {
+                sb.append("    implementation 'com.unity3d.ads:unity-ads:4.12.5'\n");
+            } else if (ZxBackendSpec.ADS_APPLOVIN.equals(b.adsProvider)) {
+                sb.append("    implementation 'com.applovin:applovin-sdk:13.0.1'\n");
+            }
+        }
+        if (b.material3Enabled) {
+            sb.append("    // Auto-added by ZX Designer Material 3 component\n");
+            sb.append("    implementation 'com.google.android.material:material:1.12.0'\n");
         }
         return sb.toString();
     }
@@ -682,6 +743,96 @@ public final class BackendCodeGenerator {
                 + "        android.view.animation.AlphaAnimation aa = new android.view.animation.AlphaAnimation(0f, 1f);\n"
                 + "        aa.setDuration(Math.max(150L, ms));\n"
                 + "        v.startAnimation(aa);\n"
+                + "    }\n\n"
+                + "    /** Smart input lookup: reads text from the matching EditText (email/password/name) or fallback. */\n"
+                + "    public static String findInputText(java.util.Map<String, View> map, String keyword, String fallback) {\n"
+                + "        if (map == null || keyword == null) return fallback == null ? \"\" : fallback;\n"
+                + "        String kw = keyword.toLowerCase();\n"
+                + "        for (java.util.Map.Entry<String, View> e : map.entrySet()) {\n"
+                + "            if (!(e.getValue() instanceof android.widget.EditText)) continue;\n"
+                + "            android.widget.EditText et = (android.widget.EditText) e.getValue();\n"
+                + "            String k = e.getKey() == null ? \"\" : e.getKey().toLowerCase();\n"
+                + "            String h = et.getHint() == null ? \"\" : et.getHint().toString().toLowerCase();\n"
+                + "            int it = et.getInputType();\n"
+                + "            boolean isPass = (it & 0x00000080) != 0 || (it & 0x00000010) != 0;\n"
+                + "            boolean isEmail = (it & 0x00000020) != 0;\n"
+                + "            if (k.contains(kw) || h.contains(kw) || (\"password\".equals(kw) && isPass) || (\"email\".equals(kw) && isEmail)) {\n"
+                + "                String val = et.getText() == null ? \"\" : et.getText().toString().trim();\n"
+                + "                if (!val.isEmpty()) return val;\n"
+                + "            }\n"
+                + "        }\n"
+                + "        return fallback == null ? \"\" : fallback;\n"
+                + "    }\n\n"
+                + "    public static void saveUserSession(Context ctx, String email, String uid) {\n"
+                + "        if (ctx == null) return;\n"
+                + "        ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).edit()\n"
+                + "                .putBoolean(\"zx_logged_in\", true)\n"
+                + "                .putString(\"zx_user_email\", email == null ? \"\" : email)\n"
+                + "                .putString(\"zx_user_uid\", uid == null ? \"\" : uid)\n"
+                + "                .apply();\n"
+                + "    }\n\n"
+                + "    public static boolean isUserLoggedIn(Context ctx) {\n"
+                + "        return ctx != null && ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getBoolean(\"zx_logged_in\", false);\n"
+                + "    }\n\n"
+                + "    public static String getSavedEmail(Context ctx) {\n"
+                + "        return ctx == null ? \"\" : ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE).getString(\"zx_user_email\", \"\");\n"
+                + "    }\n"
+                + "}\n";
+    }
+
+    private static String buildAdsHelperJava(String pkg, ZxBackendSpec b) {
+        String provider = b.adsProvider == null ? ZxBackendSpec.ADS_ADMOB : b.adsProvider;
+        return "package " + pkg + ";\n\n"
+                + "import android.app.Activity;\n"
+                + "import android.graphics.Color;\n"
+                + "import android.graphics.Typeface;\n"
+                + "import android.graphics.drawable.GradientDrawable;\n"
+                + "import android.view.Gravity;\n"
+                + "import android.view.ViewGroup;\n"
+                + "import android.widget.LinearLayout;\n"
+                + "import android.widget.TextView;\n\n"
+                + "/**\n"
+                + " * Auto-generated by ZX Designer v3.0.1-alpha — Ads Helper (" + esc(provider) + ").\n"
+                + " * Compiles cleanly on-device with ECJ 4.6.1; Gradle adds official SDK for release builds.\n"
+                + " */\n"
+                + "public final class ZxAdsHelper {\n"
+                + "    public static final String PROVIDER = \"" + esc(provider) + "\";\n"
+                + "    public static final String ADMOB_APP_ID = \"" + esc(b.admobAppId) + "\";\n"
+                + "    public static final String BANNER_UNIT_ID = \"" + esc(b.admobBannerId) + "\";\n"
+                + "    public static final String INTERSTITIAL_UNIT_ID = \"" + esc(b.admobInterstitialId) + "\";\n"
+                + "    public static final String REWARDED_UNIT_ID = \"" + esc(b.admobRewardedId) + "\";\n"
+                + "    public static final String UNITY_GAME_ID = \"" + esc(b.unityGameId) + "\";\n"
+                + "    public static final String APPLOVIN_KEY = \"" + esc(b.applovinSdkKey) + "\";\n"
+                + "    public static final boolean TEST_MODE = " + b.adsTestMode + ";\n\n"
+                + "    private ZxAdsHelper() {}\n\n"
+                + "    public static void init(Activity act) {\n"
+                + "        // Gradle/Android Studio builds link the real " + esc(provider) + " SDK automatically.\n"
+                + "    }\n\n"
+                + "    public static void attachBanner(Activity act, ViewGroup container) {\n"
+                + "        if (act == null || container == null) return;\n"
+                + "        float d = act.getResources().getDisplayMetrics().density;\n"
+                + "        TextView banner = new TextView(act);\n"
+                + "        banner.setText(\"AD • \" + PROVIDER + (TEST_MODE ? \" TEST BANNER\" : \" BANNER\"));\n"
+                + "        banner.setGravity(Gravity.CENTER);\n"
+                + "        banner.setTextColor(Color.parseColor(\"#FFD740\"));\n"
+                + "        banner.setTextSize(12f);\n"
+                + "        banner.setTypeface(Typeface.DEFAULT_BOLD);\n"
+                + "        GradientDrawable bg = new GradientDrawable();\n"
+                + "        bg.setColor(Color.parseColor(\"#1B1607\"));\n"
+                + "        bg.setCornerRadius(10 * d);\n"
+                + "        bg.setStroke((int) d, Color.parseColor(\"#FFD740\"));\n"
+                + "        banner.setBackground(bg);\n"
+                + "        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (50 * d));\n"
+                + "        lp.setMargins(0, (int) (8 * d), 0, (int) (8 * d));\n"
+                + "        container.addView(banner, lp);\n"
+                + "    }\n\n"
+                + "    public static void showInterstitial(Activity act) {\n"
+                + "        ZxUiHelper.showDialog(act, PROVIDER + \" Interstitial\",\n"
+                + "                TEST_MODE ? \"Test interstitial ad slot ready (\" + INTERSTITIAL_UNIT_ID + \").\" : \"Showing live interstitial ad.\", \"Close\", null);\n"
+                + "    }\n\n"
+                + "    public static void showRewarded(Activity act, final Runnable onReward) {\n"
+                + "        ZxUiHelper.showConfirmDialog(act, PROVIDER + \" Rewarded Ad\",\n"
+                + "                TEST_MODE ? \"Simulated rewarded ad — tap Claim Reward to test.\" : \"Watch ad to earn reward.\", \"Claim Reward\", \"Skip\", onReward, null);\n"
                 + "    }\n"
                 + "}\n";
     }

@@ -139,7 +139,8 @@ public class ProjectHubActivity extends BaseZxActivity {
         addRow(body, "App Details & Framework", "Icon, package, version, Java / Compose", "ⓘ", UiKit.CYAN, () -> open(CreateAppDetailsActivity.class));
 
         body.addView(UiKit.sectionLabel(this, "Integrations & Assets"));
-        addRow(body, "Backend Manager", "Firebase, Supabase, REST (" + project.backend.displayLabel() + ")", "⚡", UiKit.ORANGE, () -> open(BackendManagerActivity.class));
+        addRow(body, "Backend & Ads Manager", "Firebase, Supabase, AdMob, Unity (" + project.backend.displayLabel() + ")", "⚡", UiKit.ORANGE, () -> open(BackendManagerActivity.class));
+        addRow(body, "Interactive Setup Guide", "Step-by-step guide: Login → DB → Ads → Build", "🧭", UiKit.NEON, () -> open(com.zxdesigner.backend.SetupGuideActivity.class));
         addRow(body, "Permissions Manager (zx.jar)", "96 categorized Android permissions (" + (project.permissions != null ? project.permissions.size() : 0) + " ON)", "🛡", UiKit.NEON, () -> open(PermissionManagerActivity.class));
         addRow(body, "Snippets & Imports (zx.jar)", "37 Firebase, Supabase, REST & UI code snippets", "{}", UiKit.CYAN, () -> open(SnippetManagerActivity.class));
         addRow(body, "Strings & Values Manager", "Edit app_name, description & custom strings.xml", "Aa", UiKit.PURPLE, () -> open(StringsManagerActivity.class));

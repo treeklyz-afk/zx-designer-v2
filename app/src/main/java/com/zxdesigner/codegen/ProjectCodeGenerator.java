@@ -339,6 +339,15 @@ public final class ProjectCodeGenerator {
         sb.append("        android:icon=\"@drawable/zx_app_icon\"\n");
         sb.append("        android:theme=\"@style/ZxAppTheme\">\n");
 
+        if (project.backend != null && project.backend.adsEnabled
+                && com.zxdesigner.model.ZxBackendSpec.ADS_ADMOB.equals(project.backend.adsProvider)) {
+            String appId = project.backend.admobAppId == null || project.backend.admobAppId.trim().isEmpty()
+                    ? "ca-app-pub-3940256099942544~3347511713" : project.backend.admobAppId.trim();
+            sb.append("        <meta-data\n");
+            sb.append("            android:name=\"com.google.android.gms.ads.APPLICATION_ID\"\n");
+            sb.append("            android:value=\"").append(escapeXml(appId)).append("\" />\n");
+        }
+
         for (ZxActivitySpec a : active) {
             String cls = sanitizeClassName(a.name);
             boolean isLauncher = (start != null && start.id.equals(a.id));
@@ -1265,16 +1274,33 @@ public final class ProjectCodeGenerator {
                 sb.append("}\n");
             }
         }
+        // Auto-init & banner for Ads SDK when enabled in Backend Manager
+        if (project.backend != null && project.backend.adsEnabled
+                && project.backend.adsProvider != null
+                && !com.zxdesigner.model.ZxBackendSpec.ADS_NONE.equals(project.backend.adsProvider)) {
+            sb.append("        // Auto-wired Ads SDK (" + escapeJava(project.backend.adsProvider) + ")\n");
+            sb.append("        ZxAdsHelper.init(this);\n");
+            if (!"SPLASH".equalsIgnoreCase(act.type) && !act.name.toLowerCase().contains("splash")) {
+                sb.append("        ZxAdsHelper.attachBanner(this, root);\n");
+            }
+        }
+
         // Emit Sketchware-style visual logic blocks bound to onCreate and onClick:<widgetId>
         // Merged with w.action inside ONE listener so logic blocks never overwrite navigation!
+        java.util.Set<String> widgetsWithClickBlocks = new java.util.HashSet<>();
         if (act.eventLogic != null) {
             for (com.zxdesigner.model.ZxEventLogic ev : act.eventLogic) {
-                if ("onCreate".equals(ev.eventName) && ev.blocks != null) {
-                    sb.append("        // Logic Blocks: onCreate\n");
+                if ("onCreate".equals(ev.eventName) && ev.blocks != null && !ev.blocks.isEmpty()) {
+                    StringBuilder blockBuf = new StringBuilder();
                     for (com.zxdesigner.model.ZxLogicBlock b : ev.blocks) {
                         String code = com.zxdesigner.logic.LogicBlockCatalog.toJavaSnippet(b);
-                        if (!code.isEmpty()) sb.append("        ").append(code).append("\n");
+                        if (!code.isEmpty()) blockBuf.append("        ").append(code).append("\n");
                     }
+                    sb.append("        // Logic Blocks: onCreate\n");
+                    sb.append("        {\n");
+                    appendAutoDeclaredVars(sb, "            ", blockBuf.toString());
+                    sb.append(blockBuf);
+                    sb.append("        }\n");
                 } else if (ev.eventName != null && ev.eventName.startsWith("onClick:") && ev.blocks != null && !ev.blocks.isEmpty()) {
                     String wid = ev.eventName.substring("onClick:".length());
                     int idx = -1;
@@ -1282,12 +1308,16 @@ public final class ProjectCodeGenerator {
                         if (wid.equals(act.widgets.get(k).id)) { idx = k; break; }
                     }
                     if (idx >= 0) {
+                        widgetsWithClickBlocks.add(wid);
                         ZxWidgetSpec targetW = act.widgets.get(idx);
-                        sb.append("        w").append(idx).append(".setOnClickListener(v -> {\n");
+                        StringBuilder blockBuf = new StringBuilder();
                         for (com.zxdesigner.model.ZxLogicBlock b : ev.blocks) {
                             String code = com.zxdesigner.logic.LogicBlockCatalog.toJavaSnippet(b);
-                            if (!code.isEmpty()) sb.append("            ").append(code).append("\n");
+                            if (!code.isEmpty()) blockBuf.append("            ").append(code).append("\n");
                         }
+                        sb.append("        w").append(idx).append(".setOnClickListener(v -> {\n");
+                        appendAutoDeclaredVars(sb, "            ", blockBuf.toString());
+                        sb.append(blockBuf);
                         if (targetW.action != null && targetW.action.type != null && !ZxActionSpec.NONE.equals(targetW.action.type)) {
                             appendActionBody(sb, "            ", targetW.action, project);
                         }
@@ -1296,8 +1326,103 @@ public final class ProjectCodeGenerator {
                 }
             }
         }
+
+        // Smart Auto-Detect Login / Register Screens when Firebase or Supabase is enabled!
+        if (project.backend != null && project.backend.autoDetectAuthScreens
+                && (ZxBackendSpec.TYPE_FIREBASE.equals(project.backend.type)
+                || ZxBackendSpec.TYPE_SUPABASE.equals(project.backend.type))) {
+            String actLow = (act.type + " " + act.name).toLowerCase();
+            boolean isLogin = actLow.contains("login") || actLow.contains("signin");
+            boolean isRegister = actLow.contains("register") || actLow.contains("signup");
+            if (isLogin || isRegister) {
+                ZxActivitySpec homeAct = findHomeActivityForAutoRoute(project, act);
+                String homeCls = homeAct != null ? sanitizeClassName(homeAct.name) : "";
+                boolean isFb = ZxBackendSpec.TYPE_FIREBASE.equals(project.backend.type);
+                for (int k = 0; k < act.widgets.size(); k++) {
+                    ZxWidgetSpec w = act.widgets.get(k);
+                    if (widgetsWithClickBlocks.contains(w.id)) continue;
+                    if (w.action != null && w.action.type != null && !ZxActionSpec.NONE.equals(w.action.type)) continue;
+                    String wt = w.type != null ? w.type.toUpperCase() : "";
+                    if (!wt.contains("BUTTON")) continue;
+                    String wl = (w.label + " " + w.prop("text", "")).toLowerCase();
+                    boolean looksSubmit = isLogin
+                            ? (wl.contains("login") || wl.contains("sign in") || wl.contains("continue") || wl.contains("submit"))
+                            : (wl.contains("register") || wl.contains("sign up") || wl.contains("create") || wl.contains("submit"));
+                    if (looksSubmit) {
+                        sb.append("        // Auto-wired " + (isRegister ? "Sign Up" : "Login") + " → " + (isFb ? "Firebase" : "Supabase") + " + SharedPrefs + Home\n");
+                        sb.append("        w").append(k).append(".setOnClickListener(v -> {\n");
+                        sb.append("            final String _zxEmail = ZxUiHelper.findInputText(zxViews, \"email\", \"\");\n");
+                        sb.append("            final String _zxPass = ZxUiHelper.findInputText(zxViews, \"password\", \"\");\n");
+                        if (isRegister) {
+                            sb.append("            final String _zxName = ZxUiHelper.findInputText(zxViews, \"name\", \"User\");\n");
+                            sb.append("            ZxUiHelper.signUp(this, _zxName, _zxEmail, _zxPass, (_ok, _msg) -> {\n");
+                        } else {
+                            sb.append("            ZxUiHelper.login(this, _zxEmail, _zxPass, (_ok, _msg) -> {\n");
+                        }
+                        sb.append("                if (_ok) {\n");
+                        sb.append("                    ZxUiHelper.saveUserSession(this, _zxEmail, \"ok\");\n");
+                        sb.append("                    ZxUiHelper.toast(this, _msg);\n");
+                        if (!homeCls.isEmpty()) {
+                            sb.append("                    startActivity(new Intent(this, ").append(homeCls).append(".class));\n");
+                            sb.append("                    finish();\n");
+                        }
+                        sb.append("                } else {\n");
+                        sb.append("                    ZxUiHelper.showDialog(this, \"Auth Failed\", _msg, \"Retry\", null);\n");
+                        sb.append("                }\n");
+                        sb.append("            });\n");
+                        sb.append("        });\n");
+                    }
+                }
+            }
+        }
         sb.append("    }\n}\n");
         return sb.toString();
+    }
+
+    /**
+     * Prevents "cannot be resolved to a variable" ECJ errors when users paste or add
+     * snippets referencing email, password, fullName, or jsonResponse directly.
+     */
+    private static void appendAutoDeclaredVars(StringBuilder sb, String ind, String code) {
+        if (code == null || code.isEmpty()) return;
+        if (needsVar(code, "email")) {
+            sb.append(ind).append("final String email = ZxUiHelper.findInputText(zxViews, \"email\", ZxUiHelper.getSavedEmail(this));\n");
+        }
+        if (needsVar(code, "password")) {
+            sb.append(ind).append("final String password = ZxUiHelper.findInputText(zxViews, \"password\", \"\");\n");
+        }
+        if (needsVar(code, "fullName")) {
+            sb.append(ind).append("final String fullName = ZxUiHelper.findInputText(zxViews, \"name\", \"User\");\n");
+        }
+        if (needsVar(code, "jsonResponse")) {
+            sb.append(ind).append("final String jsonResponse = ZxUiHelper.readPref(this, \"last_json\", \"{}\");\n");
+        }
+    }
+
+    private static boolean needsVar(String code, String varName) {
+        // Strip string literals first so "email" inside quotes doesn't trigger false positives
+        String stripped = code.replaceAll("\"(?:\\\\.|[^\"\\\\])*\"", "\"\"");
+        boolean used = java.util.regex.Pattern.compile("\\b" + varName + "\\b").matcher(stripped).find();
+        if (!used) return false;
+        boolean declared = java.util.regex.Pattern.compile("\\bString\\s+" + varName + "\\b").matcher(stripped).find();
+        return !declared;
+    }
+
+    private static ZxActivitySpec findHomeActivityForAutoRoute(ZxProject project, ZxActivitySpec exclude) {
+        if (project == null || project.activities == null) return null;
+        for (ZxActivitySpec a : project.activities) {
+            if (!a.enabled || !a.included || (exclude != null && exclude.id.equals(a.id))) continue;
+            if (a.name.toLowerCase().contains("home") || a.name.toLowerCase().contains("main") || "DASHBOARD".equalsIgnoreCase(a.type)) {
+                return a;
+            }
+        }
+        for (ZxActivitySpec a : project.activities) {
+            if (!a.enabled || !a.included || (exclude != null && exclude.id.equals(a.id))) continue;
+            if (!a.name.toLowerCase().contains("splash") && !a.name.toLowerCase().contains("login")) {
+                return a;
+            }
+        }
+        return null;
     }
 
     private static void appendActionJava(StringBuilder sb, String var, ZxActionSpec action, ZxProject project) {

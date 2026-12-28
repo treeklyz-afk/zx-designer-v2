@@ -9,6 +9,12 @@ public class ZxBackendSpec implements Serializable {
     public static final String TYPE_REST = "REST_API";
     public static final String TYPE_OTHER = "OTHER";
 
+    public static final String ADS_NONE = "NONE";
+    public static final String ADS_ADMOB = "ADMOB";
+    public static final String ADS_UNITY = "UNITY";
+    public static final String ADS_APPLOVIN = "APPLOVIN";
+    public static final String ADS_CUSTOM = "CUSTOM";
+
     public String type = TYPE_NONE;
 
     // Firebase (public client config only — never private keys!)
@@ -40,13 +46,33 @@ public class ZxBackendSpec implements Serializable {
     public String otherServiceName = "";
     public String otherEndpointUrl = "";
 
+    // Ads System (Google AdMob, Unity Ads, AppLovin, Custom) — defaults to Google TEST IDs!
+    public boolean adsEnabled = false;
+    public String adsProvider = ADS_ADMOB;
+    public String admobAppId = "ca-app-pub-3940256099942544~3347511713";
+    public String admobBannerId = "ca-app-pub-3940256099942544/6300978111";
+    public String admobInterstitialId = "ca-app-pub-3940256099942544/1033173712";
+    public String admobRewardedId = "ca-app-pub-3940256099942544/5224354917";
+    public String unityGameId = "";
+    public String applovinSdkKey = "";
+    public boolean adsTestMode = true;
+
+    // Smart Auto-Wiring toggles
+    public boolean material3Enabled = true;
+    public boolean autoDetectAuthScreens = true;
+
     public String displayLabel() {
+        String base;
         switch (type) {
-            case TYPE_FIREBASE: return "Firebase" + (firebaseValidated ? " ✓" : "");
-            case TYPE_SUPABASE: return "Supabase" + (supabaseConnected ? " ✓" : "");
-            case TYPE_REST: return "REST API";
-            case TYPE_OTHER: return otherServiceName.isEmpty() ? "Other Service" : otherServiceName;
-            default: return "No Backend";
+            case TYPE_FIREBASE: base = "Firebase" + (firebaseValidated ? " ✓" : ""); break;
+            case TYPE_SUPABASE: base = "Supabase" + (supabaseConnected ? " ✓" : ""); break;
+            case TYPE_REST: base = "REST API"; break;
+            case TYPE_OTHER: base = otherServiceName.isEmpty() ? "Other Service" : otherServiceName; break;
+            default: base = "No Backend"; break;
         }
+        if (adsEnabled && adsProvider != null && !ADS_NONE.equals(adsProvider)) {
+            base += " + " + adsProvider;
+        }
+        return base;
     }
 }
