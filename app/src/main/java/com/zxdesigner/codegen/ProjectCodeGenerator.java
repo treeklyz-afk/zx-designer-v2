@@ -96,6 +96,17 @@ public final class ProjectCodeGenerator {
 
             // 4. Write safe launcher icon drawable XML (works on API 24+ with aapt2)
             writeText(new File(resDrawable, "zx_app_icon.xml"), buildIconDrawable(project.globalTheme.primaryColor));
+            boolean hasUserIcon = false;
+            if (ctx != null && project.iconPath != null && !project.iconPath.isEmpty()) {
+                File iconSrc = new File(project.iconPath);
+                String low = iconSrc.getName().toLowerCase();
+                if (iconSrc.exists() && iconSrc.isFile() && (low.endsWith(".png") || low.endsWith(".jpg") || low.endsWith(".jpeg"))) {
+                    hasUserIcon = true;
+                }
+            }
+            if (hasUserIcon) {
+                writeText(new File(mainDir, "AndroidManifest.xml"), manifest.replace("@drawable/zx_app_icon", "@drawable/zx_app_icon_img"));
+            }
 
             // 4b. Convert bundled Lucide icon-pack SVGs into vector drawables used by
             // generated HEADER/MENU/ICON widgets, so the APK ships real Material-style icons.
@@ -156,26 +167,44 @@ public final class ProjectCodeGenerator {
                     "plugins { id 'com.android.application' version '8.5.2' apply false }\n");
             writeText(new File(appDir, "build.gradle"), buildAppGradle(pkg, project));
 
-            // 6b. Copy project-local libraries (libs/*.jar|*.aar downloaded via Library Manager)
-            // into the generated project so both on-device and Gradle builds can use them.
-            try {
-                File srcLibsDir = new File(ctx.getFilesDir(), "projects/" + project.id + "/libs");
-                if (ctx != null && srcLibsDir.exists()) {
+            // 6b. Copy project-local libraries (public ZX Designer/<id>/libs + legacy filesDir/projects/<id>/libs)
+            if (ctx != null) {
+                try {
                     File dstLibsDir = new File(appDir, "libs");
-                    dstLibsDir.mkdirs();
-                    File[] libFiles = srcLibsDir.listFiles();
-                    if (libFiles != null) {
-                        for (File lf : libFiles) {
-                            if (lf.isFile() && (lf.getName().toLowerCase().endsWith(".jar") || lf.getName().toLowerCase().endsWith(".aar"))) {
-                                copyFile(lf, new File(dstLibsDir, lf.getName()));
+                    File pubLibsDir = new File(new File(com.zxdesigner.util.StoragePermissionHelper.getPreferredZxRoot(ctx), project.id), "libs");
+                    File legacyLibsDir = new File(ctx.getFilesDir(), "projects/" + project.id + "/libs");
+                    copyMatchingFiles(pubLibsDir, dstLibsDir, ".jar", ".aar");
+                    copyMatchingFiles(legacyLibsDir, dstLibsDir, ".jar", ".aar");
+                } catch (Exception ignored) {}
+
+                // 6c. Copy user-imported project assets & real app icon into assets/zx_assets/
+                try {
+                    File zxAssetsOut = new File(assetsDir, "zx_assets");
+                    if (project.iconPath != null && !project.iconPath.isEmpty()) {
+                        File iconSrc = new File(project.iconPath);
+                        if (iconSrc.exists() && iconSrc.isFile()) {
+                            String low = iconSrc.getName().toLowerCase();
+                            if (low.endsWith(".png") || low.endsWith(".jpg") || low.endsWith(".jpeg")) {
+                                String ext = low.endsWith(".png") ? ".png" : ".jpg";
+                                copyFile(iconSrc, new File(resDrawable, "zx_app_icon_img" + ext));
+                            }
+                            if (!zxAssetsOut.exists()) zxAssetsOut.mkdirs();
+                            copyFile(iconSrc, new File(zxAssetsOut, iconSrc.getName()));
+                        }
+                    }
+                    if (project.assets != null) {
+                        for (com.zxdesigner.model.ZxAssetSpec asset : project.assets) {
+                            if (asset == null || asset.filePath == null || asset.filePath.isEmpty()) continue;
+                            File af = new File(asset.filePath);
+                            if (af.exists() && af.isFile() && af.length() <= 10 * 1024 * 1024) {
+                                if (!zxAssetsOut.exists()) zxAssetsOut.mkdirs();
+                                copyFile(af, new File(zxAssetsOut, af.getName()));
                             }
                         }
                     }
-                }
-            } catch (Exception ignored) {}
+                } catch (Exception ignored) {}
 
-            // 7. Copy CI workflow & portable build script from assets/toolchain if available
-            if (ctx != null) {
+                // 7. Copy CI workflow & portable build script from assets/toolchain if available
                 copyAssetIfExists(ctx, "toolchain/ci/build-apk.yml", new File(wfDir, "build-apk.yml"));
                 copyAssetIfExists(ctx, "toolchain/template/zx_build.sh", new File(outRoot, "zx_build.sh"));
                 new File(outRoot, "zx_build.sh").setExecutable(true);
@@ -1158,6 +1187,7 @@ public final class ProjectCodeGenerator {
             }
         }
         // Emit Sketchware-style visual logic blocks bound to onCreate and onClick:<widgetId>
+        // Merged with w.action inside ONE listener so logic blocks never overwrite navigation!
         if (act.eventLogic != null) {
             for (com.zxdesigner.model.ZxEventLogic ev : act.eventLogic) {
                 if ("onCreate".equals(ev.eventName) && ev.blocks != null) {
@@ -1173,10 +1203,14 @@ public final class ProjectCodeGenerator {
                         if (wid.equals(act.widgets.get(k).id)) { idx = k; break; }
                     }
                     if (idx >= 0) {
+                        ZxWidgetSpec targetW = act.widgets.get(idx);
                         sb.append("        w").append(idx).append(".setOnClickListener(v -> {\n");
                         for (com.zxdesigner.model.ZxLogicBlock b : ev.blocks) {
                             String code = com.zxdesigner.logic.LogicBlockCatalog.toJavaSnippet(b);
                             if (!code.isEmpty()) sb.append("            ").append(code).append("\n");
+                        }
+                        if (targetW.action != null && targetW.action.type != null && !ZxActionSpec.NONE.equals(targetW.action.type)) {
+                            appendActionBody(sb, "            ", targetW.action, project);
                         }
                         sb.append("        });\n");
                     }
@@ -1401,6 +1435,24 @@ public final class ProjectCodeGenerator {
             int n;
             while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
         } catch (Exception ignored) {}
+    }
+
+    private static void copyMatchingFiles(File srcDir, File dstDir, String... exts) {
+        if (srcDir == null || !srcDir.exists() || !srcDir.isDirectory()) return;
+        File[] list = srcDir.listFiles();
+        if (list == null) return;
+        for (File f : list) {
+            if (!f.isFile()) continue;
+            String low = f.getName().toLowerCase();
+            boolean match = false;
+            for (String e : exts) if (low.endsWith(e)) { match = true; break; }
+            if (match) {
+                try {
+                    if (!dstDir.exists()) dstDir.mkdirs();
+                    copyFile(f, new File(dstDir, f.getName()));
+                } catch (Exception ignored) {}
+            }
+        }
     }
 
     private static void collectFiles(File root, File dir, List<String> out) {

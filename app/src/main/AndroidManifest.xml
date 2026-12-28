@@ -11,6 +11,7 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
     <application
         android:name=".ZxApplication"
@@ -109,6 +110,12 @@
         <!-- Sketchware-style Visual Block Logic Editor -->
         <activity
             android:name=".logic.LogicBlockActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- In-App Generated Code Viewer & Editor -->
+        <activity
+            android:name=".codegen.CodeViewerActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 

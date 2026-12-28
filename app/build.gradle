@@ -10,8 +10,8 @@ android {
         applicationId "com.zxdesigner"
         minSdk 24
         targetSdk 35
-        versionCode 9
-        versionName "2.5.1"
+        versionCode 10
+        versionName "2.6.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
@@ -85,6 +85,7 @@ dependencies {
     implementation 'com.google.firebase:firebase-auth'
     implementation 'com.google.firebase:firebase-database'
     implementation 'com.google.firebase:firebase-firestore'
+    testImplementation 'junit:junit:4.13.2'
 }
 
 // Smart google-services plugin check: activates automatically once com.zxdesigner

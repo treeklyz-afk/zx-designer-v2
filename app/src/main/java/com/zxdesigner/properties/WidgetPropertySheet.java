@@ -227,14 +227,14 @@ public final class WidgetPropertySheet {
             addField(ctx, body, "Font Size (sp)", w.prop("fontSize", "16"), val -> { w.setProp("fontSize", val); listener.onPropertyChanged(); });
             addField(ctx, body, "Weight (NORMAL / BOLD)", w.prop("fontWeight", "BOLD"), val -> { w.setProp("fontWeight", val.toUpperCase()); listener.onPropertyChanged(); });
             addField(ctx, body, "Alignment (LEFT / CENTER / RIGHT)", w.prop("align", "LEFT"), val -> { w.setProp("align", val.toUpperCase()); listener.onPropertyChanged(); });
-            addField(ctx, body, "Text Color HEX", w.prop("color", "#FFFFFF"), val -> { w.setProp("color", val); listener.onPropertyChanged(); });
+            addColorField(ctx, body, "Text Color HEX", w.prop("color", "#FFFFFF"), val -> { w.setProp("color", val); listener.onPropertyChanged(); });
         } else if ("GRADIENT_BUTTON".equals(w.type)) {
-            addField(ctx, body, "Gradient Start HEX", w.prop("gradientStart", "#00FF87"), val -> { w.setProp("gradientStart", val); listener.onPropertyChanged(); });
-            addField(ctx, body, "Gradient End HEX", w.prop("gradientEnd", "#00E5FF"), val -> { w.setProp("gradientEnd", val); listener.onPropertyChanged(); });
-            addField(ctx, body, "Text Color HEX", w.prop("textColor", "#04120A"), val -> { w.setProp("textColor", val); listener.onPropertyChanged(); });
+            addColorField(ctx, body, "Gradient Start HEX", w.prop("gradientStart", "#00FF87"), val -> { w.setProp("gradientStart", val); listener.onPropertyChanged(); });
+            addColorField(ctx, body, "Gradient End HEX", w.prop("gradientEnd", "#00E5FF"), val -> { w.setProp("gradientEnd", val); listener.onPropertyChanged(); });
+            addColorField(ctx, body, "Text Color HEX", w.prop("textColor", "#04120A"), val -> { w.setProp("textColor", val); listener.onPropertyChanged(); });
         } else {
-            addField(ctx, body, "Background HEX", w.prop("bgColor", "#14181F"), val -> { w.setProp("bgColor", val); listener.onPropertyChanged(); });
-            addField(ctx, body, "Border Color HEX", w.prop("borderColor", "#26303D"), val -> { w.setProp("borderColor", val); listener.onPropertyChanged(); });
+            addColorField(ctx, body, "Background HEX", w.prop("bgColor", "#14181F"), val -> { w.setProp("bgColor", val); listener.onPropertyChanged(); });
+            addColorField(ctx, body, "Border Color HEX", w.prop("borderColor", "#26303D"), val -> { w.setProp("borderColor", val); listener.onPropertyChanged(); });
             addField(ctx, body, "Shadow Elevation (dp)", w.prop("shadow", "2"), val -> { w.setProp("shadow", val); listener.onPropertyChanged(); });
         }
 
@@ -295,6 +295,42 @@ public final class WidgetPropertySheet {
 
         TextView apply = UiKit.badge(ctx, "APPLY", UiKit.NEON);
         apply.setOnClickListener(v -> cb.apply(et.getText().toString()));
+        row.addView(apply);
+        parent.addView(row);
+    }
+
+    private static void addColorField(Context ctx, LinearLayout parent, String label, String current, ValCb cb) {
+        parent.addView(UiKit.label(ctx, label, 11.5f, UiKit.TEXT_SECONDARY, true));
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        View swatch = new View(ctx);
+        int sz = ColorUtil.dp(ctx, 40);
+        swatch.setBackground(ColorUtil.roundRect(ColorUtil.parseSafe(current, UiKit.NEON), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 1), Color.WHITE));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(sz, sz);
+        slp.rightMargin = ColorUtil.dp(ctx, 8);
+        slp.bottomMargin = ColorUtil.dp(ctx, 8);
+        row.addView(swatch, slp);
+
+        EditText et = UiKit.makeInput(ctx, label, current, 0);
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        elp.rightMargin = ColorUtil.dp(ctx, 6);
+        elp.bottomMargin = ColorUtil.dp(ctx, 8);
+        row.addView(et, elp);
+
+        swatch.setOnClickListener(v -> com.zxdesigner.util.ColorPickerDialog.show(ctx, label, et.getText().toString(), hex -> {
+            et.setText(hex);
+            swatch.setBackground(ColorUtil.roundRect(ColorUtil.parseSafe(hex, UiKit.NEON), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 1), Color.WHITE));
+            cb.apply(hex);
+        }));
+
+        TextView apply = UiKit.badge(ctx, "APPLY", UiKit.NEON);
+        apply.setOnClickListener(v -> {
+            String val = et.getText().toString().trim();
+            swatch.setBackground(ColorUtil.roundRect(ColorUtil.parseSafe(val, UiKit.NEON), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 1), Color.WHITE));
+            cb.apply(val);
+        });
         row.addView(apply);
         parent.addView(row);
     }

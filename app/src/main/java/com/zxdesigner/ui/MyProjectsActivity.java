@@ -12,20 +12,43 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+
 import com.zxdesigner.ZxApplication;
+import com.zxdesigner.data.ProjectBackupManager;
 import com.zxdesigner.model.ZxProject;
 import com.zxdesigner.util.ColorUtil;
 import com.zxdesigner.util.Responsive;
 import com.zxdesigner.util.StoragePermissionHelper;
 import com.zxdesigner.util.UiKit;
 
+import java.io.File;
 import java.util.List;
 
 /**
- * Screen — My Projects with bold Material 3 cards, Sketchware #600+ folder labels, and quick actions.
+ * My Projects with bold Material 3 cards, Sketchware #600+ folder labels,
+ * and full .zx.zip Backup Export / Import support.
  */
 public class MyProjectsActivity extends BaseZxActivity {
     private LinearLayout listContainer;
+
+    private final ActivityResultLauncher<String[]> importPicker =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri == null) return;
+                Toast.makeText(this, "Importing project backup...", Toast.LENGTH_SHORT).show();
+                new Thread(() -> {
+                    try {
+                        ZxProject imported = ProjectBackupManager.importBackup(this, ZxApplication.get().projects(), uri);
+                        runOnUiThread(() -> {
+                            Toast.makeText(this, "✓ Imported #" + imported.id + " (" + imported.appName + ")", Toast.LENGTH_LONG).show();
+                            reload();
+                        });
+                    } catch (Exception e) {
+                        runOnUiThread(() -> Toast.makeText(this, "Import failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                    }
+                }).start();
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -39,6 +62,10 @@ public class MyProjectsActivity extends BaseZxActivity {
         body.setOrientation(LinearLayout.VERTICAL);
         int ph = Responsive.padH(this);
         body.setPadding(ph, ColorUtil.dp(this, 14), ph, ColorUtil.dp(this, 24));
+
+        body.addView(UiKit.secondaryButton(this, "⤒  Import Project Backup (.zx.zip)", v ->
+                importPicker.launch(new String[]{"application/zip", "application/octet-stream", "*/*"})));
+
         listContainer = new LinearLayout(this);
         listContainer.setOrientation(LinearLayout.VERTICAL);
         body.addView(listContainer);
@@ -60,7 +87,7 @@ public class MyProjectsActivity extends BaseZxActivity {
         if (projects.isEmpty()) {
             LinearLayout c = UiKit.makeCard(this, true);
             c.addView(UiKit.label(this, "No projects yet", 18f, Color.WHITE, true));
-            TextView sub = UiKit.label(this, "Start fresh or pick one of the 10 curated templates.", 13f, UiKit.TEXT_SECONDARY, false);
+            TextView sub = UiKit.label(this, "Start fresh, pick one of the 10 templates, or import a .zx.zip backup.", 13f, UiKit.TEXT_SECONDARY, false);
             sub.setPadding(0, ColorUtil.dp(this, 4), 0, ColorUtil.dp(this, 14));
             c.addView(sub);
             c.addView(UiKit.makeResponsivePair(this,
@@ -104,12 +131,20 @@ public class MyProjectsActivity extends BaseZxActivity {
                 i.putExtra("project_id", p.id);
                 startActivity(i);
             });
-            TextView dup = miniBtn("Duplicate", UiKit.CARD_ALT, UiKit.TEXT_PRIMARY, () -> {
+            TextView backup = miniBtn("Backup", UiKit.CARD_ALT, UiKit.CYAN, () -> new Thread(() -> {
+                try {
+                    File zip = ProjectBackupManager.exportBackup(this, ZxApplication.get().projects(), p);
+                    runOnUiThread(() -> UiKit.shareFile(this, zip, "application/zip", "Share Project Backup (.zx.zip)"));
+                } catch (Exception e) {
+                    runOnUiThread(() -> Toast.makeText(this, "Backup failed: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                }
+            }).start());
+            TextView dup = miniBtn("Dup", UiKit.CARD_ALT, UiKit.TEXT_PRIMARY, () -> {
                 ZxApplication.get().projects().duplicateProject(p.id);
                 Toast.makeText(this, "Project duplicated", Toast.LENGTH_SHORT).show();
                 reload();
             });
-            TextView del = miniBtn("Delete", Color.parseColor("#2A1215"), UiKit.RED, () ->
+            TextView del = miniBtn("Del", Color.parseColor("#2A1215"), UiKit.RED, () ->
                     new AlertDialog.Builder(this)
                             .setTitle("Delete Project")
                             .setMessage("Delete '" + p.appName + "' permanently?")
@@ -120,13 +155,16 @@ public class MyProjectsActivity extends BaseZxActivity {
                             .setNegativeButton("Cancel", null)
                             .show());
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f);
-            lp.rightMargin = ColorUtil.dp(this, 8);
-            actions.addView(open, lp);
+            LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f);
+            lp1.rightMargin = ColorUtil.dp(this, 6);
+            actions.addView(open, lp1);
             LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-            lp2.rightMargin = ColorUtil.dp(this, 8);
-            actions.addView(dup, lp2);
-            actions.addView(del, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f));
+            lp2.rightMargin = ColorUtil.dp(this, 6);
+            actions.addView(backup, lp2);
+            LinearLayout.LayoutParams lp3 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f);
+            lp3.rightMargin = ColorUtil.dp(this, 6);
+            actions.addView(dup, lp3);
+            actions.addView(del, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.75f));
             c.addView(actions);
 
             c.setOnClickListener(v -> {
@@ -142,12 +180,12 @@ public class MyProjectsActivity extends BaseZxActivity {
         TextView tv = new TextView(this);
         tv.setText(text);
         tv.setGravity(Gravity.CENTER);
-        tv.setTextSize(Responsive.safeSp(this, 13f));
+        tv.setTextSize(Responsive.safeSp(this, 12.5f));
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         tv.setTextColor(fg);
         tv.setMinHeight(ColorUtil.dp(this, 44));
         tv.setBackground(ColorUtil.roundRect(bg, ColorUtil.dp(this, 12), ColorUtil.dp(this, 1), UiKit.STROKE));
-        tv.setPadding(ColorUtil.dp(this, 10), ColorUtil.dp(this, 10), ColorUtil.dp(this, 10), ColorUtil.dp(this, 10));
+        tv.setPadding(ColorUtil.dp(this, 8), ColorUtil.dp(this, 8), ColorUtil.dp(this, 8), ColorUtil.dp(this, 8));
         tv.setOnClickListener(v -> click.run());
         return tv;
     }

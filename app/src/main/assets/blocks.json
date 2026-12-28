@@ -887,7 +887,7 @@
       "title": "Check Internet Status",
       "hint1": "",
       "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(android.content.Context.CONNECTIVITY_SERVICE); android.net.NetworkInfo ni = cm != null ? cm.getActiveNetworkInfo() : null; boolean online = ni != null && ni.isConnected(); Toast.makeText(this, online ? \"Online\" : \"{p1}\", Toast.LENGTH_SHORT).show(); }"
     },
     {
       "opcode": "DOWNLOAD_FILE",
@@ -914,7 +914,7 @@
       "title": "Firebase Email Login",
       "hint1": "Email var/value",
       "hint2": "Password var/value",
-      "javaTemplate": "Toast.makeText(this, \"Firebase login: {p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={p2}\").openConnection(); c.setRequestMethod(\"POST\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); String body = \"{\\\"email\\\":\\\"{p1}\\\",\\\"returnSecureToken\\\":true}\"; c.getOutputStream().write(body.getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, code == 200 ? \"Firebase login OK\" : \"Firebase HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"FB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "FB_REGISTER",
@@ -923,7 +923,7 @@
       "title": "Firebase Create Account",
       "hint1": "Email",
       "hint2": "Password",
-      "javaTemplate": "Toast.makeText(this, \"Firebase register: {p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={p2}\").openConnection(); c.setRequestMethod(\"POST\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); String body = \"{\\\"email\\\":\\\"{p1}\\\",\\\"returnSecureToken\\\":true}\"; c.getOutputStream().write(body.getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, code == 200 ? \"Firebase signup OK\" : \"Firebase HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"FB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "FB_LOGOUT",
@@ -932,7 +932,7 @@
       "title": "Firebase Sign Out",
       "hint1": "",
       "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Signed out\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ getSharedPreferences(\"zx_auth\", MODE_PRIVATE).edit().remove(\"fb_token\").apply(); Toast.makeText(this, \"Signed out\", Toast.LENGTH_SHORT).show(); }"
     },
     {
       "opcode": "FB_RESET_PW",
@@ -941,7 +941,7 @@
       "title": "Firebase Reset Email",
       "hint1": "Email",
       "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Reset link sent to {p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key={p2}\").openConnection(); c.setRequestMethod(\"POST\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); String body = \"{\\\"requestType\\\":\\\"PASSWORD_RESET\\\",\\\"email\\\":\\\"{p1}\\\"}\"; c.getOutputStream().write(body.getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, code == 200 ? \"Reset email sent\" : \"HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "FB_PUSH",
@@ -950,7 +950,7 @@
       "title": "Firebase RTDB Push",
       "hint1": "Path (e.g. items)",
       "hint2": "Payload text",
-      "javaTemplate": "Toast.makeText(this, \"Firebase push /{p1} = {p2}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}.json\").openConnection(); c.setRequestMethod(\"POST\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"RTDB push HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"RTDB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "FB_SET",
@@ -959,7 +959,7 @@
       "title": "Firebase RTDB Set",
       "hint1": "Path (e.g. users/1)",
       "hint2": "Value",
-      "javaTemplate": "Toast.makeText(this, \"Firebase set /{p1} = {p2}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}.json\").openConnection(); c.setRequestMethod(\"PUT\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"RTDB set HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"RTDB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "FB_READ",
@@ -968,7 +968,7 @@
       "title": "Firebase RTDB Read",
       "hint1": "Path (e.g. config)",
       "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Firebase read /{p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}.json\").openConnection(); c.setRequestMethod(\"GET\"); java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream())); final String res = br.readLine(); br.close(); runOnUiThread(() -> Toast.makeText(this, res != null ? res : \"empty\", Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"RTDB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "FB_DELETE",
@@ -977,7 +977,7 @@
       "title": "Firebase RTDB Delete",
       "hint1": "Path",
       "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Firebase delete /{p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}.json\").openConnection(); c.setRequestMethod(\"DELETE\"); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"RTDB delete HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"RTDB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "FS_ADD_DOC",
@@ -1031,7 +1031,7 @@
       "title": "Supabase Sign Out",
       "hint1": "",
       "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Supabase signed out\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ getSharedPreferences(\"zx_auth\", MODE_PRIVATE).edit().remove(\"sb_token\").apply(); Toast.makeText(this, \"Supabase signed out\", Toast.LENGTH_SHORT).show(); }"
     },
     {
       "opcode": "SB_SELECT",
@@ -1040,7 +1040,7 @@
       "title": "Supabase Table Select",
       "hint1": "Table name",
       "hint2": "Query (*)",
-      "javaTemplate": "Toast.makeText(this, \"Supabase GET /rest/v1/{p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"GET\"); c.setRequestProperty(\"apikey\", \"{p2}\"); java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream())); final String res = br.readLine(); br.close(); runOnUiThread(() -> Toast.makeText(this, res != null ? res : \"[]\", Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Supabase Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "SB_INSERT",
@@ -1049,7 +1049,7 @@
       "title": "Supabase Insert Row",
       "hint1": "Table name",
       "hint2": "JSON row",
-      "javaTemplate": "Toast.makeText(this, \"Supabase INSERT into {p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"POST\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"Supabase INSERT HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Supabase Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "SB_UPDATE",
@@ -1058,7 +1058,7 @@
       "title": "Supabase Update Row",
       "hint1": "Table?id=eq.1",
       "hint2": "JSON patch",
-      "javaTemplate": "Toast.makeText(this, \"Supabase UPDATE {p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"PATCH\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"Supabase UPDATE HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Supabase Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "SB_DELETE",
@@ -1067,7 +1067,7 @@
       "title": "Supabase Delete Row",
       "hint1": "Table?id=eq.1",
       "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Supabase DELETE from {p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"DELETE\"); c.setRequestProperty(\"apikey\", \"{p2}\"); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"Supabase DELETE HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Supabase Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
     },
     {
       "opcode": "SB_UPLOAD",
