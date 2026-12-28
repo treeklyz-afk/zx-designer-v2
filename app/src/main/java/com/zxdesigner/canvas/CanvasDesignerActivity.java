@@ -80,6 +80,7 @@ public class CanvasDesignerActivity extends BaseZxActivity {
     private String currentCategory = WidgetRegistry.CAT_BASIC;
     private boolean showGrid = true;
     private boolean multiSelectMode = false;
+    private static ZxWidgetSpec widgetClipboard = null;
     private float zoom = 1.0f;
     private int baseFrameW = 0;
     private int baseFrameH = 0;
@@ -259,6 +260,22 @@ public class CanvasDesignerActivity extends BaseZxActivity {
             Toast.makeText(this, multiSelectMode ? "Multi-select ON" : "Multi-select OFF", Toast.LENGTH_SHORT).show();
         }));
         strip.addView(miniTool("Group", this::groupOrUngroupSelected));
+        strip.addView(miniTool("Paste", () -> {
+            if (widgetClipboard == null) {
+                Toast.makeText(this, "Select a widget & tap Copy first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            pushUndo();
+            ZxWidgetSpec pasted = widgetClipboard.deepCopy();
+            pasted.x = Math.min(VIRTUAL_W - 40, pasted.x + 12);
+            pasted.y = Math.min(VIRTUAL_H - 40, pasted.y + 16);
+            activity.widgets.add(pasted);
+            selectedIds.clear();
+            selectedIds.add(pasted.id);
+            save();
+            renderCanvas();
+            Toast.makeText(this, "Pasted " + pasted.label, Toast.LENGTH_SHORT).show();
+        }));
 
         TextView buildPill = UiKit.badge(this, "BUILD APK", UiKit.NEON);
         LinearLayout.LayoutParams bpLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -644,11 +661,28 @@ public class CanvasDesignerActivity extends BaseZxActivity {
         selectionBar.addView(selChip("Copy", () -> {
             pushUndo();
             ZxWidgetSpec dup = first.deepCopy();
+            widgetClipboard = first.deepCopy();
             activity.widgets.add(dup);
             selectedIds.clear();
             selectedIds.add(dup.id);
             save(); renderCanvas();
+            Toast.makeText(this, "Duplicated & saved to Paste clipboard", Toast.LENGTH_SHORT).show();
         }));
+        selectionBar.addView(selChip("Center H", () -> {
+            pushUndo();
+            first.x = Math.max(0, (VIRTUAL_W - first.width) / 2f);
+            save(); renderCanvas();
+        }));
+        selectionBar.addView(selChip("Full W", () -> {
+            pushUndo();
+            first.x = 16f;
+            first.width = VIRTUAL_W - 32f;
+            save(); renderCanvas();
+        }));
+        selectionBar.addView(selChip("◀", () -> nudgeSelected(first, -4, 0)));
+        selectionBar.addView(selChip("▲", () -> nudgeSelected(first, 0, -4)));
+        selectionBar.addView(selChip("▼", () -> nudgeSelected(first, 0, 4)));
+        selectionBar.addView(selChip("▶", () -> nudgeSelected(first, 4, 0)));
         selectionBar.addView(selChip("Front", () -> {
             pushUndo();
             first.zIndex = activity.widgets.size() + 2;
@@ -660,6 +694,15 @@ public class CanvasDesignerActivity extends BaseZxActivity {
             selectedIds.clear();
             save(); renderCanvas();
         }));
+    }
+
+    private void nudgeSelected(ZxWidgetSpec w, float dx, float dy) {
+        if (w.locked) { Toast.makeText(this, "Widget is locked", Toast.LENGTH_SHORT).show(); return; }
+        pushUndo();
+        w.x = Math.max(0, Math.min(VIRTUAL_W - 24, w.x + dx));
+        w.y = Math.max(0, Math.min(VIRTUAL_H - 24, w.y + dy));
+        save();
+        renderCanvas();
     }
 
     private void openProperties(ZxWidgetSpec w) {

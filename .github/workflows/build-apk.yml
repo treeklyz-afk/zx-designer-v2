@@ -80,6 +80,15 @@ jobs:
           EOF
           bash app/src/main/assets/toolchain/template/zx_build.sh /tmp/zx_ci_smoke app/src/main/assets/toolchain
 
+      - name: Run Unit Tests
+        run: |
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew --no-daemon testDebugUnitTest
+          else
+            gradle --no-daemon testDebugUnitTest
+          fi
+
       - name: Build ZX Designer Debug APK
         run: |
           if [ -f ./gradlew ]; then

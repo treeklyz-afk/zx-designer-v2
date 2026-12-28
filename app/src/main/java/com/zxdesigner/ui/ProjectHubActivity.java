@@ -132,6 +132,8 @@ public class ProjectHubActivity extends BaseZxActivity {
             if (start != null) i.putExtra("activity_id", start.id);
             startActivity(i);
         });
+        addRow(body, "Code Viewer & Editor", "Inspect, edit & copy generated Java/Kotlin/XML", "</>", UiKit.CYAN,
+                () -> open(com.zxdesigner.codegen.CodeViewerActivity.class));
         addRow(body, "Activity Manager", "Add, rename, duplicate, set start screen", "▤", UiKit.CYAN, () -> open(ActivityManagerActivity.class));
         addRow(body, "Background & Theme", "Colors, gradients, animations & typography", "◈", UiKit.PURPLE, () -> open(ThemeEditorActivity.class));
         addRow(body, "App Details & Framework", "Icon, package, version, Java / Compose", "ⓘ", UiKit.CYAN, () -> open(CreateAppDetailsActivity.class));
