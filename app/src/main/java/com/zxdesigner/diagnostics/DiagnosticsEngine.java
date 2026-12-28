@@ -105,7 +105,7 @@ public final class DiagnosticsEngine {
                 tc.assetExists("toolchain/dex/ecj-dex.jar") &&
                 tc.assetExists("toolchain/dex/d8-dex.jar");
         out.add(new CheckItem("Content Packs & DEX",
-                packsOk ? "1,056 AAR widgets • 44 curated blocks • 1,200 icons • 10 templates • ECJ 4.6.1/D8 + Auto-Backend." : "One or more content packs missing.",
+                packsOk ? "1,056 AAR widgets • 44 blocks • 96 perms & 37 snippets (zx.jar) • 1,200 icons • ECJ 4.6.1/D8." : "One or more content packs missing.",
                 packsOk ? "PASS" : "WARN"));
 
         return out;

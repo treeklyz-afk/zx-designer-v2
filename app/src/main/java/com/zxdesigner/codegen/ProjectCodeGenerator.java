@@ -163,7 +163,9 @@ public final class ProjectCodeGenerator {
 
             // 5b. Auto-generate ZxUiHelper.java + active backend helper (Firebase/Supabase/REST/Other)
             //     and safely copy client-only google-services.json if configured.
-            com.zxdesigner.backend.BackendCodeGenerator.generateHelpers(project, pkg, javaDir, appDir, assetsDir);
+            if (ctx == null || com.zxdesigner.util.ZxPrefs.autoBackendHelpers(ctx)) {
+                com.zxdesigner.backend.BackendCodeGenerator.generateHelpers(project, pkg, javaDir, appDir, assetsDir);
+            }
 
             // 6. Write Gradle files (for Android Studio & GitHub Actions)
             writeText(new File(outRoot, "settings.gradle"),
@@ -356,10 +358,21 @@ public final class ProjectCodeGenerator {
     }
 
     private static String buildStringsXml(ZxProject p) {
-        return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n" +
-                "    <string name=\"app_name\">" + escapeXml(p.appName) + "</string>\n" +
-                "    <string name=\"app_description\">" + escapeXml(p.description) + "</string>\n" +
-                "</resources>\n";
+        StringBuilder sb = new StringBuilder();
+        sb.append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n");
+        sb.append("    <string name=\"app_name\">").append(escapeXml(p.appName)).append("</string>\n");
+        sb.append("    <string name=\"app_description\">").append(escapeXml(p.description)).append("</string>\n");
+        if (p.customStrings != null) {
+            for (java.util.Map.Entry<String, String> e : p.customStrings.entrySet()) {
+                if (e.getKey() == null || e.getKey().trim().isEmpty()) continue;
+                String safeKey = e.getKey().trim().toLowerCase().replaceAll("[^a-z0-9_]", "_");
+                if (safeKey.isEmpty() || Character.isDigit(safeKey.charAt(0))) safeKey = "str_" + safeKey;
+                sb.append("    <string name=\"").append(safeKey).append("\">")
+                        .append(escapeXml(e.getValue() != null ? e.getValue() : "")).append("</string>\n");
+            }
+        }
+        sb.append("</resources>\n");
+        return sb.toString();
     }
 
     private static String buildColorsXml(ZxThemeSpec t) {

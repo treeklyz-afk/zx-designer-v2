@@ -518,4 +518,53 @@ public class ZxCoreUnitTest {
         assertTrue(new File(out, "app/src/main/java/com/zx/allblocks/ZxSupabaseHelper.java").exists());
         compileProjectWithEcj(out, p, "all " + bf.blocks.size() + " curated logic blocks");
     }
+
+    @Test
+    public void zxJarCatalogsLoadPermissionsSnippetsAndValidator() {
+        assertTrue("Expected 90+ permissions in zx.jar", com.zxruntime.ZxPermissionCatalog.all().size() >= 90);
+        assertTrue("Expected 35+ snippets in zx.jar", com.zxruntime.ZxSnippetCatalog.all().size() >= 35);
+        assertFalse(com.zxruntime.ZxPermissionCatalog.filter("camera", "All").isEmpty());
+        assertFalse(com.zxruntime.ZxSnippetCatalog.filter("firebase", "Firebase").isEmpty());
+        assertTrue(com.zxruntime.ZxValidator.isValidEmail("dev@zxdesigner.app"));
+        assertFalse(com.zxruntime.ZxValidator.isValidEmail("not-an-email"));
+        assertTrue(new File("libs/zx.jar").exists());
+        assertTrue(new File("libs/zx.aar").exists());
+    }
+
+    @Test
+    public void buildErrorParserParseAllExtractsMultipleCompilerErrors() {
+        String multi = "----------\n"
+                + "1. ERROR in /tmp/src/HomeActivity.java (at line 42)\n"
+                + "    foo.bar();\n"
+                + "    ^^^^^^^\n"
+                + "cannot find symbol foo\n"
+                + "----------\n"
+                + "2. ERROR in /tmp/src/LoginActivity.java (at line 88)\n"
+                + "    int x = \"abc\";\n"
+                + "            ^^^^^\n"
+                + "Type mismatch: cannot convert from String to int\n";
+        java.util.List<com.zxdesigner.builder.BuildErrorParser.ParsedError> all =
+                com.zxdesigner.builder.BuildErrorParser.parseAll(multi, "", 0);
+        assertEquals(2, all.size());
+        assertEquals("HomeActivity.java", all.get(0).shortFileName());
+        assertEquals(42, all.get(0).lineNumber);
+        assertEquals("LoginActivity.java", all.get(1).shortFileName());
+        assertEquals(88, all.get(1).lineNumber);
+    }
+
+    @Test
+    public void customStringsExportToStringsXml() throws Exception {
+        ZxProject p = new ZxProject();
+        p.id = "901";
+        p.appName = "Strings Demo";
+        p.packageName = "com.zx.stringsdemo";
+        p.customStrings.put("welcome_msg", "Hello from ZX!");
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+
+        File out = Files.createTempDirectory("zx_strings_test").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+
+        String xml = new String(Files.readAllBytes(new File(out, "app/src/main/res/values/strings.xml").toPath()), StandardCharsets.UTF_8);
+        assertTrue(xml.contains("<string name=\"welcome_msg\">Hello from ZX!</string>"));
+    }
 }

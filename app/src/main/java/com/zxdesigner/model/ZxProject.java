@@ -36,6 +36,7 @@ public class ZxProject implements Serializable {
     public List<ZxApiEndpointSpec> apis = new ArrayList<>();
     public List<ZxComponentSpec> components = new ArrayList<>();
     public List<String> permissions = new ArrayList<>();
+    public java.util.Map<String, String> customStrings = new java.util.LinkedHashMap<>();
 
     public ZxProject() {
         permissions.add("android.permission.INTERNET");

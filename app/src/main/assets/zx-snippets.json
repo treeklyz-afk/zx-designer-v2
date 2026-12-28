@@ -1,0 +1,265 @@
+{
+  "schemaVersion": "2.9.0",
+  "total": 37,
+  "snippets": [
+    {
+      "title": "Firebase Login Logic",
+      "category": "Firebase",
+      "description": "Sign in with email/password using auto-wired ZxFirebaseHelper.",
+      "imports": "import android.app.Activity;\nimport android.widget.Toast;",
+      "code": "ZxFirebaseHelper.login(this, email, password, (ok, msg) -> {\n    if (ok) {\n        ZxUiHelper.showDialog(this, \"Welcome!\", msg, \"Continue\", () -> ZxUiHelper.switchActivity(this, \"HomeActivity\"));\n    } else {\n        ZxUiHelper.showDialog(this, \"Login Failed\", msg, \"Retry\", null);\n    }\n});"
+    },
+    {
+      "title": "Firebase Sign Up Logic",
+      "category": "Firebase",
+      "description": "Create a new Firebase Auth account with validation.",
+      "imports": "import android.app.Activity;",
+      "code": "ZxFirebaseHelper.signUp(this, fullName, email, password, (ok, msg) -> {\n    ZxUiHelper.showDialog(this, ok ? \"Account Created\" : \"Sign Up Error\", msg, \"OK\", null);\n});"
+    },
+    {
+      "title": "Firebase RTDB Push",
+      "category": "Firebase",
+      "description": "Push a new JSON node to Firebase Realtime Database.",
+      "imports": "import org.json.JSONObject;",
+      "code": "ZxFirebaseHelper.dbPush(this, \"messages\", \"{\\\"text\\\":\\\"Hello ZX!\\\"}\", (ok, res) -> {\n    ZxUiHelper.toast(this, ok ? \"Saved!\" : res);\n});"
+    },
+    {
+      "title": "Firebase RTDB Read",
+      "category": "Firebase",
+      "description": "Read JSON data from Realtime Database path.",
+      "imports": "",
+      "code": "ZxFirebaseHelper.dbRead(this, \"users/profile\", (ok, res) -> {\n    ZxUiHelper.showDialog(this, \"Database Data\", res, \"OK\", null);\n});"
+    },
+    {
+      "title": "Firebase Reset Password",
+      "category": "Firebase",
+      "description": "Send password reset email via Identity Toolkit.",
+      "imports": "",
+      "code": "ZxFirebaseHelper.resetPassword(this, email, (ok, msg) -> ZxUiHelper.toast(this, msg));"
+    },
+    {
+      "title": "Firebase Firestore GET",
+      "category": "Firebase",
+      "description": "Fetch documents from a Cloud Firestore collection.",
+      "imports": "",
+      "code": "ZxFirebaseHelper.firestoreGet(this, \"products\", (ok, res) -> ZxUiHelper.showDialog(this, \"Products\", res, \"OK\", null));"
+    },
+    {
+      "title": "Firebase Logout",
+      "category": "Firebase",
+      "description": "Clear active Firebase session & return to Welcome/Login.",
+      "imports": "",
+      "code": "ZxFirebaseHelper.logout(this);\nZxUiHelper.switchActivity(this, \"LoginActivity\");\nfinish();"
+    },
+    {
+      "title": "Supabase Sign In",
+      "category": "Supabase",
+      "description": "Authenticate using GoTrue public anon key.",
+      "imports": "",
+      "code": "ZxSupabaseHelper.signIn(this, email, password, (ok, msg) -> {\n    if (ok) ZxUiHelper.switchActivity(this, \"HomeActivity\");\n    else ZxUiHelper.showDialog(this, \"Login Error\", msg, \"OK\", null);\n});"
+    },
+    {
+      "title": "Supabase Sign Up",
+      "category": "Supabase",
+      "description": "Register user in Supabase Auth.",
+      "imports": "",
+      "code": "ZxSupabaseHelper.signUp(this, name, email, password, (ok, msg) -> {\n    ZxUiHelper.showDialog(this, ok ? \"Success\" : \"Error\", msg, \"OK\", null);\n});"
+    },
+    {
+      "title": "Supabase Select Rows",
+      "category": "Supabase",
+      "description": "Query rows from Postgres via PostgREST.",
+      "imports": "",
+      "code": "ZxSupabaseHelper.select(this, \"products\", \"select=*&limit=20\", (ok, res) -> {\n    ZxUiHelper.showDialog(this, \"Rows\", res, \"OK\", null);\n});"
+    },
+    {
+      "title": "Supabase Insert Row",
+      "category": "Supabase",
+      "description": "Insert a JSON record into a Supabase table.",
+      "imports": "",
+      "code": "ZxSupabaseHelper.insert(this, \"notes\", \"{\\\"title\\\":\\\"My Note\\\"}\", (ok, res) -> {\n    ZxUiHelper.toast(this, ok ? \"Inserted!\" : res);\n});"
+    },
+    {
+      "title": "Supabase Delete Row",
+      "category": "Supabase",
+      "description": "Delete matching record by filter query.",
+      "imports": "",
+      "code": "ZxSupabaseHelper.delete(this, \"notes\", \"id=eq.1\", (ok, res) -> ZxUiHelper.toast(this, ok ? \"Deleted\" : res));"
+    },
+    {
+      "title": "Supabase Storage Public URL",
+      "category": "Supabase",
+      "description": "Build a public file URL for a Supabase bucket.",
+      "imports": "",
+      "code": "String url = ZxSupabaseHelper.publicStorageUrl(\"avatars\", \"user_1.png\");\nZxUiHelper.toast(this, url);"
+    },
+    {
+      "title": "REST API GET Request",
+      "category": "Network",
+      "description": "Fetch JSON from any HTTPS endpoint using ZxUiHelper.",
+      "imports": "import java.net.HttpURLConnection;\nimport java.net.URL;",
+      "code": "ZxUiHelper.httpRequest(this, \"GET\", \"https://api.example.com/v1/items\", null, null, null, (ok, res) -> {\n    ZxUiHelper.showDialog(this, ok ? \"API Response\" : \"Error\", res, \"OK\", null);\n});"
+    },
+    {
+      "title": "REST API POST JSON",
+      "category": "Network",
+      "description": "POST JSON payload with Bearer token header.",
+      "imports": "import org.json.JSONObject;",
+      "code": "ZxApiHelper.post(this, \"/orders\", \"{\\\"item\\\":\\\"Pro\\\",\\\"qty\\\":1}\", \"Bearer YOUR_TOKEN\", (ok, res) -> {\n    ZxUiHelper.toast(this, ok ? \"Order Created!\" : res);\n});"
+    },
+    {
+      "title": "Check Internet Connection",
+      "category": "Network",
+      "description": "Real ConnectivityManager check before network call.",
+      "imports": "import android.net.ConnectivityManager;\nimport android.net.NetworkInfo;",
+      "code": "if (!ZxUiHelper.isConnected(this)) {\n    ZxUiHelper.showDialog(this, \"No Internet\", \"Turn on Wi-Fi or mobile data.\", \"OK\", null);\n    return;\n}"
+    },
+    {
+      "title": "Parse JSON Field",
+      "category": "Network",
+      "description": "Safely extract a String key from JSON response.",
+      "imports": "import org.json.JSONObject;",
+      "code": "String title = ZxUiHelper.parseJsonField(jsonResponse, \"title\");\nZxUiHelper.toast(this, title);"
+    },
+    {
+      "title": "Dark-Neon Dialog Box",
+      "category": "UI & Dialog",
+      "description": "Show styled dark-neon popup dialog.",
+      "imports": "import android.app.Dialog;\nimport android.graphics.drawable.GradientDrawable;",
+      "code": "ZxUiHelper.showDialog(this, \"ZX Notice\", \"Everything is synced and ready!\", \"Awesome\", null);"
+    },
+    {
+      "title": "Confirm Dialog (OK / Cancel)",
+      "category": "UI & Dialog",
+      "description": "Ask confirmation before destructive action.",
+      "imports": "",
+      "code": "ZxUiHelper.showConfirmDialog(this, \"Delete Item?\", \"This cannot be undone.\", \"Delete\", \"Cancel\", () -> {\n    ZxUiHelper.toast(this, \"Deleted\");\n}, null);"
+    },
+    {
+      "title": "Switch Activity with Delay",
+      "category": "Navigation",
+      "description": "Open target Activity after X milliseconds (Splash timer).",
+      "imports": "import android.content.Intent;\nimport android.os.Handler;\nimport android.os.Looper;",
+      "code": "ZxUiHelper.switchActivityWithDelay(this, \"HomeActivity\", 2000L);"
+    },
+    {
+      "title": "Finish Affinity (Close App)",
+      "category": "Navigation",
+      "description": "Close current activity and entire back stack.",
+      "imports": "",
+      "code": "ZxUiHelper.finishAll(this);"
+    },
+    {
+      "title": "Open External URL",
+      "category": "Navigation",
+      "description": "Launch link in Chrome / default browser.",
+      "imports": "import android.content.Intent;\nimport android.net.Uri;",
+      "code": "try {\n    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"https://github.com/treeklyz-afk/zx-designer-v2\")));\n} catch (Exception e) {\n    ZxUiHelper.toast(this, \"Cannot open link\");\n}"
+    },
+    {
+      "title": "Share Text Intent",
+      "category": "Navigation",
+      "description": "Open Android system share sheet.",
+      "imports": "import android.content.Intent;",
+      "code": "Intent s = new Intent(Intent.ACTION_SEND);\ns.setType(\"text/plain\");\ns.putExtra(Intent.EXTRA_TEXT, \"Check out my app built with ZX Designer!\");\nstartActivity(Intent.createChooser(s, \"Share via\"));"
+    },
+    {
+      "title": "Dial Phone Number",
+      "category": "Navigation",
+      "description": "Open dialer prefilled with phone number.",
+      "imports": "import android.content.Intent;\nimport android.net.Uri;",
+      "code": "startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(\"tel:+919999999999\")));"
+    },
+    {
+      "title": "Send Email Intent",
+      "category": "Navigation",
+      "description": "Open email composer with recipient.",
+      "imports": "import android.content.Intent;\nimport android.net.Uri;",
+      "code": "startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse(\"mailto:support@example.com\")));"
+    },
+    {
+      "title": "Request Runtime Permission",
+      "category": "Permissions",
+      "description": "Check & request Android 6+ dangerous permission.",
+      "imports": "import android.content.pm.PackageManager;\nimport android.os.Build;",
+      "code": "if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {\n    requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 101);\n}"
+    },
+    {
+      "title": "Request Notification Permission",
+      "category": "Permissions",
+      "description": "Android 13+ POST_NOTIFICATIONS runtime request.",
+      "imports": "import android.os.Build;",
+      "code": "if (Build.VERSION.SDK_INT >= 33) {\n    requestPermissions(new String[]{\"android.permission.POST_NOTIFICATIONS\"}, 102);\n}"
+    },
+    {
+      "title": "Save SharedPref",
+      "category": "Storage",
+      "description": "Persist key-value string locally.",
+      "imports": "import android.content.SharedPreferences;",
+      "code": "ZxUiHelper.savePref(this, \"username\", \"ZX User\");"
+    },
+    {
+      "title": "Read SharedPref",
+      "category": "Storage",
+      "description": "Read stored string with default fallback.",
+      "imports": "import android.content.SharedPreferences;",
+      "code": "String user = ZxUiHelper.readPref(this, \"username\", \"Guest\");\nZxUiHelper.toast(this, \"Hi \" + user);"
+    },
+    {
+      "title": "Copy to Clipboard",
+      "category": "Utils",
+      "description": "Copy text to Android system clipboard.",
+      "imports": "import android.content.ClipboardManager;\nimport android.content.ClipData;",
+      "code": "ZxUiHelper.copyText(this, \"Copied text here\");"
+    },
+    {
+      "title": "Vibrate Device",
+      "category": "Utils",
+      "description": "Short haptic vibration pulse.",
+      "imports": "import android.os.Vibrator;",
+      "code": "ZxUiHelper.vibrate(this, 80L);"
+    },
+    {
+      "title": "Pulse View Animation",
+      "category": "Animation",
+      "description": "Scale bounce feedback animation on any view.",
+      "imports": "import android.view.animation.ScaleAnimation;",
+      "code": "ZxUiHelper.animatePulse(zxViews, \"w0\");"
+    },
+    {
+      "title": "Fade In View Animation",
+      "category": "Animation",
+      "description": "Smooth 0→1 alpha reveal animation.",
+      "imports": "import android.view.animation.AlphaAnimation;",
+      "code": "ZxUiHelper.animateFadeIn(zxViews, \"w0\", 450L);"
+    },
+    {
+      "title": "Standard Activity Imports",
+      "category": "Imports",
+      "description": "Essential imports for every native Android Activity.",
+      "imports": "import android.app.Activity;\nimport android.content.Intent;\nimport android.graphics.Color;\nimport android.net.Uri;\nimport android.os.Bundle;\nimport android.os.Handler;\nimport android.os.Looper;\nimport android.view.View;\nimport android.widget.Button;\nimport android.widget.EditText;\nimport android.widget.LinearLayout;\nimport android.widget.TextView;\nimport android.widget.Toast;",
+      "code": "// Paste imports at top of your .java Activity file"
+    },
+    {
+      "title": "Networking & JSON Imports",
+      "category": "Imports",
+      "description": "Imports for HttpURLConnection + org.json parsing.",
+      "imports": "import java.io.BufferedReader;\nimport java.io.InputStreamReader;\nimport java.io.OutputStream;\nimport java.net.HttpURLConnection;\nimport java.net.URL;\nimport org.json.JSONArray;\nimport org.json.JSONObject;",
+      "code": "// Paste imports at top of your .java file"
+    },
+    {
+      "title": "Firebase Gradle Imports",
+      "category": "Imports",
+      "description": "Official Firebase BoM + Auth/DB/Firestore/Storage/FCM dependencies.",
+      "imports": "// build.gradle (Module :app)",
+      "code": "implementation platform('com.google.firebase:firebase-bom:33.7.0')\nimplementation 'com.google.firebase:firebase-auth'\nimplementation 'com.google.firebase:firebase-database'\nimplementation 'com.google.firebase:firebase-firestore'\nimplementation 'com.google.firebase:firebase-storage'\nimplementation 'com.google.firebase:firebase-messaging'"
+    },
+    {
+      "title": "Material 3 & OkHttp Imports",
+      "category": "Imports",
+      "description": "Material Components, OkHttp, Gson, RecyclerView.",
+      "imports": "// build.gradle (Module :app)",
+      "code": "implementation 'com.google.android.material:material:1.12.0'\nimplementation 'androidx.appcompat:appcompat:1.7.0'\nimplementation 'androidx.recyclerview:recyclerview:1.3.2'\nimplementation 'com.squareup.okhttp3:okhttp:4.12.0'\nimplementation 'com.google.code.gson:gson:2.11.0'"
+    }
+  ]
+}

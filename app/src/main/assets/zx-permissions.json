@@ -1,0 +1,774 @@
+{
+  "schemaVersion": "2.9.0",
+  "total": 96,
+  "permissions": [
+    {
+      "name": "android.permission.INTERNET",
+      "title": "Internet Access",
+      "description": "Allow app to open network sockets and connect to APIs, Firebase & Supabase.",
+      "category": "Network",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.ACCESS_NETWORK_STATE",
+      "title": "Network State",
+      "description": "Check if device has active Wi-Fi or mobile internet connection.",
+      "category": "Network",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.ACCESS_WIFI_STATE",
+      "title": "Wi-Fi State",
+      "description": "Read Wi-Fi connection status and network details.",
+      "category": "Network",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.CHANGE_WIFI_STATE",
+      "title": "Change Wi-Fi State",
+      "description": "Enable/disable or modify Wi-Fi connectivity state.",
+      "category": "Network",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.CHANGE_NETWORK_STATE",
+      "title": "Change Network State",
+      "description": "Switch or configure network connectivity.",
+      "category": "Network",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE",
+      "title": "Wi-Fi Multicast",
+      "description": "Allow receiving multicast packets on local Wi-Fi.",
+      "category": "Network",
+      "risk": "NORMAL",
+      "minSdk": 4
+    },
+    {
+      "name": "android.permission.NEARBY_WIFI_DEVICES",
+      "title": "Nearby Wi-Fi Devices",
+      "description": "Discover and connect to nearby Wi-Fi devices (Android 13+).",
+      "category": "Network",
+      "risk": "DANGEROUS",
+      "minSdk": 33
+    },
+    {
+      "name": "android.permission.NFC",
+      "title": "NFC",
+      "description": "Read and write NFC tags and perform tap actions.",
+      "category": "Network",
+      "risk": "NORMAL",
+      "minSdk": 9
+    },
+    {
+      "name": "android.permission.TRANSMIT_IR",
+      "title": "Infrared Transmitter",
+      "description": "Send IR signals if hardware supports it.",
+      "category": "Network",
+      "risk": "NORMAL",
+      "minSdk": 19
+    },
+    {
+      "name": "android.permission.UWB_RANGING",
+      "title": "Ultra-Wideband Ranging",
+      "description": "Measure precise distance with UWB devices.",
+      "category": "Network",
+      "risk": "DANGEROUS",
+      "minSdk": 31
+    },
+    {
+      "name": "android.permission.READ_EXTERNAL_STORAGE",
+      "title": "Read External Storage",
+      "description": "Read files from shared storage (Android 12 and below).",
+      "category": "Storage",
+      "risk": "DANGEROUS",
+      "minSdk": 16
+    },
+    {
+      "name": "android.permission.WRITE_EXTERNAL_STORAGE",
+      "title": "Write External Storage",
+      "description": "Save files to shared storage (Android 10 and below).",
+      "category": "Storage",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.MANAGE_EXTERNAL_STORAGE",
+      "title": "All Files Access",
+      "description": "Manage folders like ZX Designer/ on Android 11+.",
+      "category": "Storage",
+      "risk": "SPECIAL",
+      "minSdk": 30
+    },
+    {
+      "name": "android.permission.READ_MEDIA_IMAGES",
+      "title": "Read Photos / Images",
+      "description": "Pick images from gallery on Android 13+.",
+      "category": "Storage",
+      "risk": "DANGEROUS",
+      "minSdk": 33
+    },
+    {
+      "name": "android.permission.READ_MEDIA_VIDEO",
+      "title": "Read Videos",
+      "description": "Access videos from gallery on Android 13+.",
+      "category": "Storage",
+      "risk": "DANGEROUS",
+      "minSdk": 33
+    },
+    {
+      "name": "android.permission.READ_MEDIA_AUDIO",
+      "title": "Read Audio / Music",
+      "description": "Access audio files from device on Android 13+.",
+      "category": "Storage",
+      "risk": "DANGEROUS",
+      "minSdk": 33
+    },
+    {
+      "name": "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+      "title": "Selected Photos Access",
+      "description": "Android 14+ partial photo & video access.",
+      "category": "Storage",
+      "risk": "DANGEROUS",
+      "minSdk": 34
+    },
+    {
+      "name": "android.permission.ACCESS_MEDIA_LOCATION",
+      "title": "Media Location Metadata",
+      "description": "Read GPS tags stored inside user photos.",
+      "category": "Storage",
+      "risk": "DANGEROUS",
+      "minSdk": 29
+    },
+    {
+      "name": "android.permission.MOUNT_UNMOUNT_FILESYSTEMS",
+      "title": "Mount Filesystems",
+      "description": "System-level mount access (legacy).",
+      "category": "Storage",
+      "risk": "SPECIAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.WRITE_SETTINGS",
+      "title": "Modify System Settings",
+      "description": "Write global/system display or ringtone settings.",
+      "category": "Storage",
+      "risk": "SPECIAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.REQUEST_INSTALL_PACKAGES",
+      "title": "Install APKs",
+      "description": "Trigger installation of generated APK files.",
+      "category": "Storage",
+      "risk": "SPECIAL",
+      "minSdk": 23
+    },
+    {
+      "name": "android.permission.REQUEST_DELETE_PACKAGES",
+      "title": "Delete Packages",
+      "description": "Request removal of apps via system dialog.",
+      "category": "Storage",
+      "risk": "NORMAL",
+      "minSdk": 26
+    },
+    {
+      "name": "android.permission.CAMERA",
+      "title": "Camera",
+      "description": "Capture photos, videos, or scan QR/barcodes.",
+      "category": "Camera & Media",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.RECORD_AUDIO",
+      "title": "Microphone / Record Audio",
+      "description": "Record voice notes, calls, or speech input.",
+      "category": "Camera & Media",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.MODIFY_AUDIO_SETTINGS",
+      "title": "Modify Audio Settings",
+      "description": "Adjust audio routing, speakerphone, or volume.",
+      "category": "Camera & Media",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.FLASHLIGHT",
+      "title": "Flashlight",
+      "description": "Toggle camera LED flash (legacy).",
+      "category": "Camera & Media",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.CAPTURE_AUDIO_OUTPUT",
+      "title": "Capture Audio Output",
+      "description": "Restricted system audio capture.",
+      "category": "Camera & Media",
+      "risk": "SPECIAL",
+      "minSdk": 19
+    },
+    {
+      "name": "android.permission.READ_MEDIA_PROJECTION",
+      "title": "Media Projection",
+      "description": "Screen capture / casting consent permission.",
+      "category": "Camera & Media",
+      "risk": "SPECIAL",
+      "minSdk": 21
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_CAMERA",
+      "title": "Foreground Camera Service",
+      "description": "Run camera features while app is minimized.",
+      "category": "Camera & Media",
+      "risk": "NORMAL",
+      "minSdk": 34
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+      "title": "Foreground Mic Service",
+      "description": "Record audio safely inside a foreground service.",
+      "category": "Camera & Media",
+      "risk": "NORMAL",
+      "minSdk": 34
+    },
+    {
+      "name": "android.permission.ACCESS_FINE_LOCATION",
+      "title": "Precise Location (GPS)",
+      "description": "Access exact GPS coordinates for maps & delivery.",
+      "category": "Location",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.ACCESS_COARSE_LOCATION",
+      "title": "Approximate Location",
+      "description": "Access city/neighborhood level location.",
+      "category": "Location",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.ACCESS_BACKGROUND_LOCATION",
+      "title": "Background Location",
+      "description": "Receive location updates when app is closed.",
+      "category": "Location",
+      "risk": "DANGEROUS",
+      "minSdk": 29
+    },
+    {
+      "name": "android.permission.ACCESS_LOCATION_EXTRA_COMMANDS",
+      "title": "Location Extra Commands",
+      "description": "Send extra GPS provider commands.",
+      "category": "Location",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_LOCATION",
+      "title": "Foreground Location Service",
+      "description": "Track live route in a visible notification.",
+      "category": "Location",
+      "risk": "NORMAL",
+      "minSdk": 34
+    },
+    {
+      "name": "android.permission.HIGH_SAMPLING_RATE_SENSORS",
+      "title": "High-Rate Sensors",
+      "description": "Read sensor data faster than 200Hz.",
+      "category": "Location",
+      "risk": "NORMAL",
+      "minSdk": 31
+    },
+    {
+      "name": "android.permission.BLUETOOTH",
+      "title": "Bluetooth (Legacy)",
+      "description": "Connect to paired Bluetooth devices (API <=30).",
+      "category": "Bluetooth",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.BLUETOOTH_ADMIN",
+      "title": "Bluetooth Admin (Legacy)",
+      "description": "Discover and pair Bluetooth devices (API <=30).",
+      "category": "Bluetooth",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.BLUETOOTH_SCAN",
+      "title": "Bluetooth Scan",
+      "description": "Scan nearby BLE/Bluetooth devices (Android 12+).",
+      "category": "Bluetooth",
+      "risk": "DANGEROUS",
+      "minSdk": 31
+    },
+    {
+      "name": "android.permission.BLUETOOTH_CONNECT",
+      "title": "Bluetooth Connect",
+      "description": "Connect to already-paired devices (Android 12+).",
+      "category": "Bluetooth",
+      "risk": "DANGEROUS",
+      "minSdk": 31
+    },
+    {
+      "name": "android.permission.BLUETOOTH_ADVERTISE",
+      "title": "Bluetooth Advertise",
+      "description": "Broadcast BLE packets to nearby devices.",
+      "category": "Bluetooth",
+      "risk": "DANGEROUS",
+      "minSdk": 31
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+      "title": "Connected Device Service",
+      "description": "Maintain Bluetooth/USB device session in background.",
+      "category": "Bluetooth",
+      "risk": "NORMAL",
+      "minSdk": 34
+    },
+    {
+      "name": "android.permission.USB_PERMISSION",
+      "title": "USB Device Permission",
+      "description": "Request access to attached USB accessories.",
+      "category": "Bluetooth",
+      "risk": "SPECIAL",
+      "minSdk": 12
+    },
+    {
+      "name": "android.permission.CALL_PHONE",
+      "title": "Call Phone Directly",
+      "description": "Initiate phone calls without opening dialer.",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.READ_PHONE_STATE",
+      "title": "Read Phone State",
+      "description": "Read call status and cellular network state.",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.READ_PHONE_NUMBERS",
+      "title": "Read Phone Numbers",
+      "description": "Read device SIM phone number(s).",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 26
+    },
+    {
+      "name": "android.permission.ANSWER_PHONE_CALLS",
+      "title": "Answer Phone Calls",
+      "description": "Programmatically answer incoming phone calls.",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 26
+    },
+    {
+      "name": "android.permission.READ_CALL_LOG",
+      "title": "Read Call Log",
+      "description": "Read recent incoming/outgoing call history.",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 16
+    },
+    {
+      "name": "android.permission.WRITE_CALL_LOG",
+      "title": "Write Call Log",
+      "description": "Modify user call history records.",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 16
+    },
+    {
+      "name": "android.permission.READ_CONTACTS",
+      "title": "Read Contacts",
+      "description": "Access saved user contacts for invites/chat.",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.WRITE_CONTACTS",
+      "title": "Write Contacts",
+      "description": "Add or update contacts in address book.",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.GET_ACCOUNTS",
+      "title": "Get Accounts",
+      "description": "List registered accounts on device.",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.SEND_SMS",
+      "title": "Send SMS",
+      "description": "Send SMS messages directly from app.",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.READ_SMS",
+      "title": "Read SMS",
+      "description": "Read SMS inbox (Play Store restricted).",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.RECEIVE_SMS",
+      "title": "Receive SMS",
+      "description": "Listen for incoming SMS messages.",
+      "category": "Phone & SMS",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.READ_CALENDAR",
+      "title": "Read Calendar",
+      "description": "Display user's calendar events in app.",
+      "category": "System",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.WRITE_CALENDAR",
+      "title": "Write Calendar",
+      "description": "Create or edit calendar reminders.",
+      "category": "System",
+      "risk": "DANGEROUS",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.POST_NOTIFICATIONS",
+      "title": "Post Notifications",
+      "description": "Show push notifications & alerts (Android 13+).",
+      "category": "Notifications",
+      "risk": "DANGEROUS",
+      "minSdk": 33
+    },
+    {
+      "name": "android.permission.VIBRATE",
+      "title": "Vibrate",
+      "description": "Trigger haptic & vibration feedback.",
+      "category": "Notifications",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.ACCESS_NOTIFICATION_POLICY",
+      "title": "Notification Policy (DND)",
+      "description": "Toggle Do Not Disturb mode.",
+      "category": "Notifications",
+      "risk": "NORMAL",
+      "minSdk": 23
+    },
+    {
+      "name": "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+      "title": "Notification Listener",
+      "description": "Read incoming status bar notifications.",
+      "category": "Notifications",
+      "risk": "SPECIAL",
+      "minSdk": 18
+    },
+    {
+      "name": "android.permission.SCHEDULE_EXACT_ALARM",
+      "title": "Exact Alarms",
+      "description": "Schedule exact-time reminders/alarms.",
+      "category": "Notifications",
+      "risk": "SPECIAL",
+      "minSdk": 31
+    },
+    {
+      "name": "android.permission.USE_EXACT_ALARM",
+      "title": "Use Exact Alarm",
+      "description": "Alarm clock / timer exact triggers.",
+      "category": "Notifications",
+      "risk": "SPECIAL",
+      "minSdk": 33
+    },
+    {
+      "name": "android.permission.USE_BIOMETRIC",
+      "title": "Biometric Auth",
+      "description": "Fingerprint / Face unlock authentication.",
+      "category": "Biometric & Sensors",
+      "risk": "NORMAL",
+      "minSdk": 28
+    },
+    {
+      "name": "android.permission.USE_FINGERPRINT",
+      "title": "Fingerprint (Legacy)",
+      "description": "Legacy fingerprint API support.",
+      "category": "Biometric & Sensors",
+      "risk": "NORMAL",
+      "minSdk": 23
+    },
+    {
+      "name": "android.permission.BODY_SENSORS",
+      "title": "Body Sensors",
+      "description": "Read heart rate & health sensors.",
+      "category": "Biometric & Sensors",
+      "risk": "DANGEROUS",
+      "minSdk": 20
+    },
+    {
+      "name": "android.permission.BODY_SENSORS_BACKGROUND",
+      "title": "Background Body Sensors",
+      "description": "Continuous health monitoring.",
+      "category": "Biometric & Sensors",
+      "risk": "DANGEROUS",
+      "minSdk": 33
+    },
+    {
+      "name": "android.permission.ACTIVITY_RECOGNITION",
+      "title": "Activity Recognition",
+      "description": "Detect walking, running, driving, steps.",
+      "category": "Biometric & Sensors",
+      "risk": "DANGEROUS",
+      "minSdk": 29
+    },
+    {
+      "name": "android.permission.CAMERA_OPEN_CLOSE_LISTENER",
+      "title": "Camera Listener",
+      "description": "Monitor camera hardware open/close.",
+      "category": "Biometric & Sensors",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE",
+      "title": "Foreground Service",
+      "description": "Run ongoing tasks with visible notification.",
+      "category": "Background",
+      "risk": "NORMAL",
+      "minSdk": 28
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+      "title": "Data Sync Service",
+      "description": "Upload/download files in background.",
+      "category": "Background",
+      "risk": "NORMAL",
+      "minSdk": 34
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+      "title": "Media Playback Service",
+      "description": "Play music/audio in background.",
+      "category": "Background",
+      "risk": "NORMAL",
+      "minSdk": 34
+    },
+    {
+      "name": "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+      "title": "Special Use Service",
+      "description": "Custom declared foreground service.",
+      "category": "Background",
+      "risk": "NORMAL",
+      "minSdk": 34
+    },
+    {
+      "name": "android.permission.WAKE_LOCK",
+      "title": "Wake Lock",
+      "description": "Keep CPU awake during downloads/sync.",
+      "category": "Background",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.RECEIVE_BOOT_COMPLETED",
+      "title": "Run at Boot",
+      "description": "Restart alarms or sync after reboot.",
+      "category": "Background",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+      "title": "Ignore Battery Optimization",
+      "description": "Request unrestricted background mode.",
+      "category": "Background",
+      "risk": "SPECIAL",
+      "minSdk": 23
+    },
+    {
+      "name": "android.permission.SET_ALARM",
+      "title": "Set System Alarm",
+      "description": "Create an alarm in default Clock app.",
+      "category": "Background",
+      "risk": "NORMAL",
+      "minSdk": 9
+    },
+    {
+      "name": "android.permission.EXPAND_STATUS_BAR",
+      "title": "Expand Status Bar",
+      "description": "Expand/collapse notification shade.",
+      "category": "Background",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.SYSTEM_ALERT_WINDOW",
+      "title": "Display Over Other Apps",
+      "description": "Draw floating overlay bubble/window.",
+      "category": "Background",
+      "risk": "SPECIAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.DISABLE_KEYGUARD",
+      "title": "Disable Keyguard",
+      "description": "Show screen over unlocked lockscreen.",
+      "category": "Background",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.QUERY_ALL_PACKAGES",
+      "title": "Query All Apps",
+      "description": "List installed apps on device (restricted).",
+      "category": "System",
+      "risk": "SPECIAL",
+      "minSdk": 30
+    },
+    {
+      "name": "android.permission.KILL_BACKGROUND_PROCESSES",
+      "title": "Kill Background Processes",
+      "description": "Request freeing background app memory.",
+      "category": "System",
+      "risk": "NORMAL",
+      "minSdk": 8
+    },
+    {
+      "name": "android.permission.REORDER_TASKS",
+      "title": "Reorder Tasks",
+      "description": "Bring activity task to front.",
+      "category": "System",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.SET_WALLPAPER",
+      "title": "Set Wallpaper",
+      "description": "Change device home/lock wallpaper.",
+      "category": "System",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.SET_WALLPAPER_HINTS",
+      "title": "Wallpaper Hints",
+      "description": "Provide wallpaper dimension hints.",
+      "category": "System",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.INSTALL_SHORTCUT",
+      "title": "Install Shortcut",
+      "description": "Pin shortcut icon to launcher.",
+      "category": "System",
+      "risk": "NORMAL",
+      "minSdk": 1
+    },
+    {
+      "name": "android.permission.USE_FULL_SCREEN_INTENT",
+      "title": "Full-Screen Intent",
+      "description": "Show incoming call / alarm over lockscreen.",
+      "category": "System",
+      "risk": "NORMAL",
+      "minSdk": 29
+    },
+    {
+      "name": "android.permission.HIDE_OVERLAY_WINDOWS",
+      "title": "Hide Overlay Windows",
+      "description": "Protect sensitive auth screens from tapjacking.",
+      "category": "System",
+      "risk": "NORMAL",
+      "minSdk": 31
+    },
+    {
+      "name": "android.permission.READ_BASIC_PHONE_STATE",
+      "title": "Basic Phone State",
+      "description": "Non-sensitive carrier info (Android 13+).",
+      "category": "System",
+      "risk": "NORMAL",
+      "minSdk": 33
+    },
+    {
+      "name": "android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND",
+      "title": "Companion Background",
+      "description": "Keep companion wearable connected.",
+      "category": "System",
+      "risk": "NORMAL",
+      "minSdk": 26
+    },
+    {
+      "name": "com.google.android.gms.permission.AD_ID",
+      "title": "Advertising ID",
+      "description": "Access Play Services Ad ID for analytics/ads.",
+      "category": "Cloud & Billing",
+      "risk": "NORMAL",
+      "minSdk": 24
+    },
+    {
+      "name": "com.android.vending.BILLING",
+      "title": "Google Play Billing",
+      "description": "Enable in-app purchases and subscriptions.",
+      "category": "Cloud & Billing",
+      "risk": "NORMAL",
+      "minSdk": 14
+    },
+    {
+      "name": "com.google.android.c2dm.permission.RECEIVE",
+      "title": "FCM Push Receive",
+      "description": "Receive Firebase Cloud Messaging payloads.",
+      "category": "Cloud & Billing",
+      "risk": "NORMAL",
+      "minSdk": 14
+    },
+    {
+      "name": "android.permission.CREDENTIAL_MANAGER_SET_ALLOWED_PROVIDERS",
+      "title": "Passkey / Credentials",
+      "description": "Use Android Credential Manager sign-in.",
+      "category": "Cloud & Billing",
+      "risk": "NORMAL",
+      "minSdk": 34
+    },
+    {
+      "name": "android.permission.DETECT_SCREEN_CAPTURE",
+      "title": "Detect Screen Capture",
+      "description": "Notify app when user takes screenshot (API 34+).",
+      "category": "Cloud & Billing",
+      "risk": "NORMAL",
+      "minSdk": 34
+    },
+    {
+      "name": "android.permission.RUN_USER_INITIATED_JOBS",
+      "title": "User-Initiated Jobs",
+      "description": "Large user-started upload/download jobs.",
+      "category": "Cloud & Billing",
+      "risk": "NORMAL",
+      "minSdk": 34
+    }
+  ]
+}

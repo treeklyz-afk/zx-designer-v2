@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="zx_runtime_bg">#040608</color>
+    <color name="zx_runtime_card">#111720</color>
+    <color name="zx_runtime_neon">#00FF87</color>
+    <color name="zx_runtime_cyan">#00E5FF</color>
+    <string name="zx_runtime_name">ZX Runtime SDK 2.9.0</string>
+</resources>

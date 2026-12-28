@@ -55,6 +55,7 @@ public class BuildApkActivity extends BaseZxActivity {
         super.onCreate(savedInstanceState);
         String pid = getIntent().getStringExtra("project_id");
         boolean useExistingSrc = getIntent().getBooleanExtra("use_existing_src", false);
+        boolean forceAutoFixStart = getIntent().getBooleanExtra("force_auto_fix", false);
         project = ZxApplication.get().projects().loadProject(pid);
         if (project == null) { finish(); return; }
 
@@ -140,6 +141,9 @@ public class BuildApkActivity extends BaseZxActivity {
         openErrLineBtn = UiKit.primaryButton(this, "✎ Open Error Line in Code Editor", v -> openErrorInCodeEditor());
         errorPanel.addView(openErrLineBtn);
 
+        TextView openErrLogBtn = UiKit.secondaryButton(this, "📋 Open Full Error Log (Select & Copy)", v -> openErrorLogScreen("", 0, rawLogBuffer.toString()));
+        errorPanel.addView(openErrLogBtn);
+
         TextView autoFixBtn = UiKit.secondaryButton(this, "✦ Auto-Fix & Regenerate APK", v -> startBuild(true, false));
         errorPanel.addView(autoFixBtn);
 
@@ -167,6 +171,7 @@ public class BuildApkActivity extends BaseZxActivity {
         logTv.setTypeface(Typeface.MONOSPACE);
         logTv.setTextSize(Responsive.safeSp(this, 11f));
         logTv.setTextColor(UiKit.TEXT_PRIMARY);
+        logTv.setTextIsSelectable(true);
         logTv.setLineSpacing(ColorUtil.dp(this, 2), 1f);
         int lp = ColorUtil.dp(this, 12);
         logTv.setPadding(lp, lp, lp, lp);
@@ -187,7 +192,7 @@ public class BuildApkActivity extends BaseZxActivity {
         root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
 
-        startBuild(false, useExistingSrc);
+        startBuild(forceAutoFixStart, useExistingSrc);
     }
 
     private void updateStageStrip(int activeIdx, boolean failed) {
@@ -219,6 +224,21 @@ public class BuildApkActivity extends BaseZxActivity {
             i.putExtra("error_line", lastParsedError.lineNumber);
             i.putExtra("error_message", lastParsedError.message);
         }
+        startActivity(i);
+    }
+
+    private void openErrorLogScreen(String fileHint, int lineHint, String fullLog) {
+        openErrorLogScreen(fileHint, lineHint, fullLog, 0L);
+    }
+
+    private void openErrorLogScreen(String fileHint, int lineHint, String fullLog, long durationMs) {
+        Intent i = new Intent(this, BuildErrorLogActivity.class);
+        i.putExtra("project_id", project.id);
+        i.putExtra("exact_error", lastExactError);
+        i.putExtra("full_log", fullLog != null ? fullLog : rawLogBuffer.toString());
+        i.putExtra("file_hint", fileHint != null ? fileHint : (lastParsedError != null ? lastParsedError.filePath : ""));
+        i.putExtra("line_hint", lineHint > 0 ? lineHint : (lastParsedError != null ? lastParsedError.lineNumber : 0));
+        i.putExtra("duration_ms", durationMs);
         startActivity(i);
     }
 
@@ -285,6 +305,9 @@ public class BuildApkActivity extends BaseZxActivity {
                     }
                     errorPanel.setVisibility(View.VISIBLE);
                     autoFixMainBtn.setText("✦ Tap Here: Auto-Fix & Rebuild");
+                    if (com.zxdesigner.util.ZxPrefs.autoOpenErrorLog(BuildApkActivity.this)) {
+                        openErrorLogScreen(fileHint, lineHint, fullLog, durationMs);
+                    }
                 });
             }
 

@@ -136,6 +136,7 @@ public class CodeViewerActivity extends BaseZxActivity {
         gutterTv.setBackgroundColor(Color.parseColor("#080C12"));
         gutterTv.setGravity(Gravity.END);
         gutterTv.setPadding(ColorUtil.dp(this, 8), ColorUtil.dp(this, 12), ColorUtil.dp(this, 8), ColorUtil.dp(this, 12));
+        gutterTv.setVisibility(com.zxdesigner.util.ZxPrefs.editorLineNumbers(this) ? View.VISIBLE : View.GONE);
         editorRow.addView(gutterTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         editorEt = new EditText(this);
@@ -144,7 +145,7 @@ public class CodeViewerActivity extends BaseZxActivity {
         editorEt.setTextColor(Color.parseColor("#E6EDF3"));
         editorEt.setBackgroundColor(Color.TRANSPARENT);
         editorEt.setGravity(Gravity.TOP | Gravity.START);
-        editorEt.setHorizontallyScrolling(true);
+        editorEt.setHorizontallyScrolling(!com.zxdesigner.util.ZxPrefs.editorWordWrap(this));
         editorEt.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         editorEt.setPadding(ColorUtil.dp(this, 10), ColorUtil.dp(this, 12), ColorUtil.dp(this, 12), ColorUtil.dp(this, 12));
         editorEt.addTextChangedListener(new TextWatcher() {
@@ -273,6 +274,14 @@ public class CodeViewerActivity extends BaseZxActivity {
             int startOffset = 0;
             for (int i = 0; i < targetIdx; i++) startOffset += lines[i].length() + 1;
             int endOffset = Math.min(text.length(), startOffset + lines[targetIdx].length());
+            // Paint a bright RED background highlight directly on the failing line
+            Editable ed = editorEt.getText();
+            if (ed != null && endOffset > startOffset) {
+                Object[] oldSpans = ed.getSpans(0, ed.length(), android.text.style.BackgroundColorSpan.class);
+                for (Object sp : oldSpans) ed.removeSpan(sp);
+                ed.setSpan(new android.text.style.BackgroundColorSpan(Color.parseColor("#5A141E")),
+                        startOffset, endOffset, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
             editorEt.requestFocus();
             editorEt.setSelection(startOffset, endOffset);
             if (editorEt.getLayout() != null) {
@@ -284,16 +293,22 @@ public class CodeViewerActivity extends BaseZxActivity {
 
     private void updateGutter(String text) {
         int lineCount = text.isEmpty() ? 1 : text.split("\n", -1).length;
-        StringBuilder sb = new StringBuilder();
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        boolean errFile = targetErrorLine > 0 && isTargetErrorFile(currentFile);
         for (int i = 1; i <= lineCount; i++) {
-            if (targetErrorLine > 0 && i == targetErrorLine && isTargetErrorFile(currentFile)) {
-                sb.append("▸").append(i);
+            int st = sb.length();
+            if (errFile && i == targetErrorLine) {
+                sb.append("●").append(String.valueOf(i));
+                sb.setSpan(new android.text.style.ForegroundColorSpan(UiKit.RED),
+                        st, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new android.text.style.BackgroundColorSpan(Color.parseColor("#5A141E")),
+                        st, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else {
-                sb.append(i);
+                sb.append(String.valueOf(i));
             }
             if (i < lineCount) sb.append('\n');
         }
-        gutterTv.setText(sb.toString());
+        gutterTv.setText(sb);
     }
 
     private void collectEditable(File dir) {

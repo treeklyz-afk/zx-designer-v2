@@ -146,6 +146,29 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Dedicated Build Error Log Screen (selectable + click to jump to RED line) -->
+        <activity
+            android:name=".builder.BuildErrorLogActivity"
+            android:exported="false" />
+
+        <!-- Connected Permissions Manager (powered by zx.jar) -->
+        <activity
+            android:name=".ui.PermissionManagerActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Connected Snippets, Imports & Backend Logic Manager (powered by zx.jar) -->
+        <activity
+            android:name=".ui.SnippetManagerActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Strings & Values Manager (res/values/strings.xml) -->
+        <activity
+            android:name=".ui.StringsManagerActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

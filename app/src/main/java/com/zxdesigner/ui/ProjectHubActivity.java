@@ -140,12 +140,16 @@ public class ProjectHubActivity extends BaseZxActivity {
 
         body.addView(UiKit.sectionLabel(this, "Integrations & Assets"));
         addRow(body, "Backend Manager", "Firebase, Supabase, REST (" + project.backend.displayLabel() + ")", "⚡", UiKit.ORANGE, () -> open(BackendManagerActivity.class));
+        addRow(body, "Permissions Manager (zx.jar)", "96 categorized Android permissions (" + (project.permissions != null ? project.permissions.size() : 0) + " ON)", "🛡", UiKit.NEON, () -> open(PermissionManagerActivity.class));
+        addRow(body, "Snippets & Imports (zx.jar)", "37 Firebase, Supabase, REST & UI code snippets", "{}", UiKit.CYAN, () -> open(SnippetManagerActivity.class));
+        addRow(body, "Strings & Values Manager", "Edit app_name, description & custom strings.xml", "Aa", UiKit.PURPLE, () -> open(StringsManagerActivity.class));
         addRow(body, "Library & Maven Manager", "Pre-bundled offline deps, Maven, AAR & SO (" + project.libraries.size() + ")", "◫", UiKit.AMBER, () -> open(LibraryManagerActivity.class));
         addRow(body, "Screen & Asset Manager", "Images, 1,200 icons, fonts, APIs & permissions", "🖼", UiKit.CYAN, () -> open(AssetManagerActivity.class));
 
         body.addView(UiKit.sectionLabel(this, "Build & Release"));
         addRow(body, "Generate APK (Auto-Fixer)", "9-stage build, ECJ 4.6.1, D8, logs & signing", "🚀", UiKit.NEON, () -> open(BuildApkActivity.class));
         addRow(body, "Diagnostics", "Validate nav, backend keys & arm64 toolchain", "✓", UiKit.NEON, () -> open(DiagnosticsActivity.class));
+        addRow(body, "Settings (18 Toggles)", "Canvas, Build, Error Log, Editor & SDK options", "⚙", UiKit.CYAN, () -> startActivity(new Intent(this, SettingsActivity.class)));
         addRow(body, "Export Source ZIP", "Gradle + GitHub Actions + offline zx_build.sh", "⤓", UiKit.TEXT_PRIMARY, this::exportZip);
 
         ScrollView scroll = Responsive.wrapScrollable(this, body);

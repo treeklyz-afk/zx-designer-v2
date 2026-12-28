@@ -59,8 +59,8 @@ public class ApkBuilder {
         File srcRoot = buildRoot != null ? new File(buildRoot, "project_src") : null;
 
         try {
-            // Stage 0: Pre-build Auto-Fixer Pass
-            if (project != null) {
+            // Stage 0: Pre-build Auto-Fixer Pass (controlled by Settings -> Auto-Fixer Before Build)
+            if (project != null && (forceAutoFix || com.zxdesigner.util.ZxPrefs.autoFixBeforeBuild(ctx))) {
                 BuildAutoFixer.FixReport preFix = BuildAutoFixer.autoFixProjectAndEnv(ctx, project, toolchain);
                 if (preFix.hasFixes() || forceAutoFix) {
                     log(listener, fullLog, "[Auto-Fixer] Checking & repairing project/toolchain...", false, false);
