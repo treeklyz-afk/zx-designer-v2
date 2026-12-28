@@ -155,7 +155,8 @@ public final class LocalApkCompiler {
         if (!ktFiles.isEmpty()) {
             if (!kotlinDex.exists()) {
                 throw new IllegalStateException("Project contains " + ktFiles.size() + " Kotlin (.kt) files but the bundled Kotlin compiler (dex/kotlin-dex.jar) is missing. "
-                        + "Use the Native Java framework for on-device builds, or build this Compose project via GitHub Actions / Android Studio.");
+                        + "Auto-Fix will switch this build to the Native Java framework (same screens & widgets) and retry automatically. "
+                        + "To keep Kotlin/Compose sources, build via GitHub Actions / Android Studio instead.");
             }
             compileKotlin(ctx, ktFiles, cpJars, androidJar, clsDir, kotlinDex, optDir, cb);
         }

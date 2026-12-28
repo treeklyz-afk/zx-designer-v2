@@ -192,6 +192,20 @@ public class ApkBuilder {
                     LocalApkCompiler.clearLoaderCache();
                     toolchain.extractAll(null, true);
                 }
+                // Kotlin-missing recovery: retrying the SAME generated sources can
+                // never succeed (they still contain .kt files and no kotlin-dex.jar
+                // is bundled). Switch the project to the Native Java framework and
+                // REGENERATE the sources so the retry compiles plain .java files.
+                String lowerErr = errDesc.toLowerCase();
+                if (lowerErr.contains("kotlin-dex.jar") || lowerErr.contains("kotlin (.kt) files")) {
+                    if (!ZxProject.FRAMEWORK_NATIVE_JAVA.equals(project.projectFramework)) {
+                        project.projectFramework = ZxProject.FRAMEWORK_NATIVE_JAVA;
+                        ZxApplication.get().projects().saveProject(project);
+                    }
+                    log(listener, fullLog, "  ✦ Auto-Fix: Kotlin compiler not bundled for on-device builds — regenerating this project as Native Java (same screens & widgets) and retrying.", false, true);
+                    ProjectCodeGenerator.generateProject(ctx, project, srcRoot);
+                    ProjectCodeGenerator.zipDirectory(srcRoot, zipOut);
+                }
                 log(listener, fullLog, "[Auto-Fixer] Retrying APK compilation with clean cache & minimal classpath...", false, false);
                 apkOut = LocalApkCompiler.compile(ctx, srcRoot, toolchain, true, new LocalApkCompiler.Callback() {
                     @Override public void onStage(int stageIndex, String stageName, int percent) {

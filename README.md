@@ -34,6 +34,11 @@ Every push to `main` (or manual dispatch in **Actions → Build ZX Designer V2 A
 3. Verifies APK signature via `apksigner`
 4. Uploads `ZXDesigner-v2-debug-apk` as a downloadable artifact
 
+## v2.5.1 — Kotlin Compiler Missing Auto-Fix (Dec 2026)
+- **Fixed:** Compose projects on-device build par fail ho rahe the — `IllegalStateException: Project contains 7 Kotlin (.kt) files but the bundled Kotlin compiler (dex/kotlin-dex.jar) is missing` (`LocalApkCompiler.java`). Bundled toolchain me `kotlin-dex.jar` ship nahi hota (APK size), isliye Compose/Kotlin sources on-device compile nahi ho sakte the.
+- **Auto-Fallback:** Ab `BuildAutoFixer` pre-build me hi detect karta hai ki project Compose hai aur `kotlin-dex.jar` missing hai → project auto **Native Java** framework par switch ho jata hai (same screens/widgets, Android Views me generate). Agar phir bhi `.kt` files compile stage par pahunch jayein, toh `ApkBuilder` retry path me framework switch + **full source regeneration** karke dobara build karta hai — purane retry me wahi `.kt` files dobara fail ho rahe the.
+- **Honest behaviour:** On-device build hamesha verified Native Java toolchain (ECJ + D8) se hota hai; Compose/Kotlin project ZIP ab bhi export hota hai aur GitHub Actions / Android Studio se build ho sakta hai. Koi fake success nahi — log me har Auto-Fix step transparently dikhta hai.
+
 ## v2.5.0 — Working Widgets + Auto Menu System (Dec 2026)
 - **Auto Menu/Drawer system**: Canvas pe **HEADER** daalte hi Side Menu (MENU_DRAWER) auto-create + connect ho jata hai (☰ button → TOGGLE_DRAWER). MENU_DRAWER daalne par Header auto-add hota hai. Menu items project screens se auto-fill hote hain aur naam match par auto-navigate karte hain.
 - **New working widget families** (Native Java + Compose + Canvas preview + Property Sheet): HEADER, MENU_DRAWER, BOTTOM_NAV, TABS, SEARCH_BAR, CAROUSEL (auto-slide), LIST_VIEW, GRID_VIEW, FORM (validation), LOGIN_FORM (email/password validation + auto Home navigation), CHECKBOX, RADIO, SEEKBAR, RATING, FLOATING_BUTTON (FAB), API_DATA (real HttpURLConnection GET). Total core types 32 → **47**, saare 1056 catalog widgets inhi working types par map hote hain.
@@ -54,4 +59,3 @@ Every push to `main` (or manual dispatch in **Actions → Build ZX Designer V2 A
 - **Toolchain integrity:** SHA-256 verified extraction; `ci/build-apk.yml`, `zx_build.sh` and licenses are extracted too, so exported projects always include them.
 - **Release ready:** Gradle wrapper committed, target/compile SDK 35, signed-release CI via GitHub Secrets (`ZX_KEYSTORE_*`), templates jar rebuilt in CI, MIT LICENSE.
 - **Security:** removed `MANAGE_EXTERNAL_STORAGE`; cleartext HTTP is now scoped to localhost/emulator hosts only via `network_security_config.xml`.
-

@@ -144,6 +144,21 @@ public final class BuildAutoFixer {
             }
         }
 
+        // 8. Kotlin compiler missing on-device: Compose projects generate .kt files,
+        //    but the bundled toolchain ships no kotlin-dex.jar, so LocalApkCompiler
+        //    can never compile them on-device. Auto-fallback: switch this project to
+        //    the Native Java framework (same screens/widgets, generated as Android
+        //    Views) so the on-device build succeeds. The Compose/Kotlin project ZIP
+        //    can still be built via GitHub Actions / Android Studio if needed.
+        if (ZxProject.FRAMEWORK_JETPACK_COMPOSE.equals(project.projectFramework) && tc != null) {
+            File kotlinDex = new File(tc.getExtractedToolchainDir(), "dex/kotlin-dex.jar");
+            if (!kotlinDex.exists()) {
+                project.projectFramework = ZxProject.FRAMEWORK_NATIVE_JAVA;
+                report.changedProject = true;
+                report.add("Kotlin compiler (kotlin-dex.jar) not bundled for on-device builds — auto-switched this project to Native Java framework. Same screens & widgets will build as a working APK now.");
+            }
+        }
+
         return report;
     }
 
@@ -169,6 +184,14 @@ public final class BuildAutoFixer {
             if (repairGeneratedManifestPackage(projectBuildRoot)) {
                 report.add("Fixed AndroidManifest.xml: added missing package attribute (aapt2 link error).");
             }
+        }
+
+        // Missing Kotlin compiler on-device: the bundled toolchain has no
+        // kotlin-dex.jar, so .kt sources can never compile here. ApkBuilder handles
+        // the actual recovery (framework switch + full source regeneration as
+        // Native Java); this note keeps the diagnosis transparent in the log.
+        if (e.contains("kotlin-dex.jar") || e.contains("kotlin (.kt) files")) {
+            report.add("Kotlin compiler (kotlin-dex.jar) is not bundled — ApkBuilder will regenerate this project as Native Java and retry (same screens & widgets).");
         }
 
         // Dependency classpath collision inside ECJ
