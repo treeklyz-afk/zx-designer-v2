@@ -74,6 +74,9 @@ public final class ProjectCodeGenerator {
 
         int widgetTotal = 0;
 
+        // 0. Auto-sync backend permissions & components whenever backend is enabled
+        com.zxdesigner.backend.BackendCodeGenerator.ensurePermissionsAndComponents(project);
+
         // 1. Save full schema JSON inside assets
         File schemaFile = new File(assetsDir, "zx_project.json");
         writeText(schemaFile, new GsonBuilder().setPrettyPrinting().create().toJson(project));
@@ -157,6 +160,10 @@ public final class ProjectCodeGenerator {
                         buildActivityJava(pkg, className, layoutName, act, theme, project));
                 widgetTotal += act.widgets != null ? act.widgets.size() : 0;
             }
+
+            // 5b. Auto-generate ZxUiHelper.java + active backend helper (Firebase/Supabase/REST/Other)
+            //     and safely copy client-only google-services.json if configured.
+            com.zxdesigner.backend.BackendCodeGenerator.generateHelpers(project, pkg, javaDir, appDir, assetsDir);
 
             // 6. Write Gradle files (for Android Studio & GitHub Actions)
             writeText(new File(outRoot, "settings.gradle"),
@@ -467,6 +474,7 @@ public final class ProjectCodeGenerator {
         sb.append("import java.io.File;\n\n");
         sb.append("public class ").append(cls).append(" extends Activity {\n");
         sb.append("    private boolean zxDrawerOpen = false;\n");
+        sb.append("    private final java.util.Map<String, View> zxViews = new java.util.HashMap<String, View>();\n");
         sb.append("    private void zxToggleDrawer() {\n");
         sb.append("        View panel = findViewById(R.id.zx_drawer_panel);\n");
         sb.append("        View scrim = findViewById(R.id.zx_drawer_scrim);\n");
@@ -1232,6 +1240,17 @@ public final class ProjectCodeGenerator {
                 appendActionJava(sb, var, w.action, project);
                 sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp);\n\n");
             }
+            if (!"MENU_DRAWER".equals(wtype)) {
+                sb.append("        if (root.getChildCount() > 0) { View _zxv = root.getChildAt(root.getChildCount() - 1); ");
+                sb.append("zxViews.put(\"").append(var).append("\", _zxv); ");
+                if (w.id != null && !w.id.isEmpty()) {
+                    sb.append("zxViews.put(\"").append(escapeJava(w.id)).append("\", _zxv); ");
+                }
+                if (w.label != null && !w.label.trim().isEmpty()) {
+                    sb.append("zxViews.put(\"").append(escapeJava(w.label.trim().toLowerCase())).append("\", _zxv); ");
+                }
+                sb.append("}\n");
+            }
         }
         // Emit Sketchware-style visual logic blocks bound to onCreate and onClick:<widgetId>
         // Merged with w.action inside ONE listener so logic blocks never overwrite navigation!
@@ -1387,10 +1406,9 @@ public final class ProjectCodeGenerator {
                 sb.append("    implementation '").append(lib.coordinate).append("'\n");
             }
         }
-        if (p.backend != null && ZxBackendSpec.TYPE_FIREBASE.equals(p.backend.type)) {
-            sb.append("    // Firebase client dependencies (requires google-services.json — never commit private keys)\n");
-            if (p.backend.firebaseAuth) sb.append("    // implementation 'com.google.firebase:firebase-auth:23.0.0'\n");
-            if (p.backend.firebaseFirestore) sb.append("    // implementation 'com.google.firebase:firebase-firestore:25.1.0'\n");
+        String backendDeps = com.zxdesigner.backend.BackendCodeGenerator.buildGradleDependencies(p);
+        if (!backendDeps.isEmpty()) {
+            sb.append(backendDeps);
         }
         sb.append("}\n");
         return sb.toString();

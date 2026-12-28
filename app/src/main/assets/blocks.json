@@ -1,42 +1,34 @@
 {
-  "schemaVersion": "2.4.0",
-  "totalBlocks": 118,
+  "schemaVersion": "2.8.0",
+  "totalBlocks": 44,
   "categories": [
     {
-      "name": "Variable",
-      "color": "#EE7D16"
+      "name": "Core",
+      "color": "#00FF87"
     },
     {
-      "name": "List",
-      "color": "#CC5B22"
+      "name": "Activity",
+      "color": "#A485FF"
     },
     {
-      "name": "Control",
-      "color": "#E1A91A"
+      "name": "Auth",
+      "color": "#FF9100"
     },
     {
-      "name": "Operator",
-      "color": "#5CB712"
-    },
-    {
-      "name": "View",
-      "color": "#4A6CD4"
-    },
-    {
-      "name": "Component",
-      "color": "#2CA5E2"
-    },
-    {
-      "name": "Intent",
-      "color": "#6C5CE7"
-    },
-    {
-      "name": "File",
-      "color": "#00B894"
+      "name": "Dialog",
+      "color": "#00E5FF"
     },
     {
       "name": "Network",
-      "color": "#0984E3"
+      "color": "#2979FF"
+    },
+    {
+      "name": "View",
+      "color": "#5C6BC0"
+    },
+    {
+      "name": "Storage",
+      "color": "#00B894"
     },
     {
       "name": "Firebase",
@@ -44,1075 +36,409 @@
     },
     {
       "name": "Supabase",
-      "color": "#00FF87"
+      "color": "#00E676"
     },
     {
-      "name": "MoreBlock",
-      "color": "#D63031"
+      "name": "Animation",
+      "color": "#E040FB"
     }
   ],
   "blocks": [
     {
-      "opcode": "SET_STRING",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "Set String",
-      "hint1": "Variable name",
-      "hint2": "Text value",
-      "javaTemplate": "String {p1} = \"{p2}\";"
-    },
-    {
-      "opcode": "SET_NUMBER",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "Set Number",
-      "hint1": "Variable name",
-      "hint2": "Number value",
-      "javaTemplate": "double {p1} = {p2};"
-    },
-    {
-      "opcode": "SET_BOOLEAN",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "Set Boolean",
-      "hint1": "Variable name",
-      "hint2": "true / false",
-      "javaTemplate": "boolean {p1} = {p2};"
-    },
-    {
-      "opcode": "ADD_NUMBER",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "Add to Number (+)",
-      "hint1": "Variable name",
-      "hint2": "Amount",
-      "javaTemplate": "{p1} += {p2};"
-    },
-    {
-      "opcode": "SUB_NUMBER",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "Subtract Number (-)",
-      "hint1": "Variable name",
-      "hint2": "Amount",
-      "javaTemplate": "{p1} -= {p2};"
-    },
-    {
-      "opcode": "MUL_NUMBER",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "Multiply Number (*)",
-      "hint1": "Variable name",
-      "hint2": "Factor",
-      "javaTemplate": "{p1} *= {p2};"
-    },
-    {
-      "opcode": "DIV_NUMBER",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "Divide Number (/)",
-      "hint1": "Variable name",
-      "hint2": "Divisor",
-      "javaTemplate": "if ({p2} != 0) {p1} /= {p2};"
-    },
-    {
-      "opcode": "JOIN_STRINGS",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "Join Strings",
-      "hint1": "Target variable",
-      "hint2": "Text to append",
-      "javaTemplate": "{p1} = {p1} + \"{p2}\";"
-    },
-    {
-      "opcode": "TRIM_STRING",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "Trim String",
-      "hint1": "Variable name",
+      "opcode": "ADD_SOURCE_DIRECTLY",
+      "category": "Core",
+      "color": "#00FF87",
+      "title": "Add Source Directly (Java)",
+      "hint1": "Raw Java code (e.g. Toast.makeText(...).show();)",
       "hint2": "",
-      "javaTemplate": "{p1} = {p1}.trim();"
-    },
-    {
-      "opcode": "UPPER_STRING",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "To Uppercase",
-      "hint1": "Variable name",
-      "hint2": "",
-      "javaTemplate": "{p1} = {p1}.toUpperCase();"
-    },
-    {
-      "opcode": "LOWER_STRING",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "To Lowercase",
-      "hint1": "Variable name",
-      "hint2": "",
-      "javaTemplate": "{p1} = {p1}.toLowerCase();"
-    },
-    {
-      "opcode": "REPLACE_TEXT",
-      "category": "Variable",
-      "color": "#EE7D16",
-      "title": "Replace Text",
-      "hint1": "Target|Old",
-      "hint2": "New text",
-      "javaTemplate": "{p1} = {p1}.replace(\"{p2}\", \"\");"
-    },
-    {
-      "opcode": "LIST_ADD",
-      "category": "List",
-      "color": "#CC5B22",
-      "title": "List Add Item",
-      "hint1": "List name",
-      "hint2": "Value",
-      "javaTemplate": "{p1}.add(\"{p2}\");"
-    },
-    {
-      "opcode": "LIST_ADD_AT",
-      "category": "List",
-      "color": "#CC5B22",
-      "title": "List Add At Index",
-      "hint1": "List name",
-      "hint2": "Index|Value",
-      "javaTemplate": "{p1}.add(0, \"{p2}\");"
-    },
-    {
-      "opcode": "LIST_REMOVE",
-      "category": "List",
-      "color": "#CC5B22",
-      "title": "List Remove At",
-      "hint1": "List name",
-      "hint2": "Index",
-      "javaTemplate": "{p1}.remove(\"{p2}\");"
-    },
-    {
-      "opcode": "LIST_CLEAR",
-      "category": "List",
-      "color": "#CC5B22",
-      "title": "List Clear All",
-      "hint1": "List name",
-      "hint2": "",
-      "javaTemplate": "{p1}.clear();"
-    },
-    {
-      "opcode": "LIST_SIZE",
-      "category": "List",
-      "color": "#CC5B22",
-      "title": "List Size -> Toast",
-      "hint1": "List name",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Size: \" + {p1}.size(), Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "LIST_SORT",
-      "category": "List",
-      "color": "#CC5B22",
-      "title": "List Sort A-Z",
-      "hint1": "List name",
-      "hint2": "",
-      "javaTemplate": "java.util.Collections.sort({p1});"
-    },
-    {
-      "opcode": "LIST_REVERSE",
-      "category": "List",
-      "color": "#CC5B22",
-      "title": "List Reverse",
-      "hint1": "List name",
-      "hint2": "",
-      "javaTemplate": "java.util.Collections.reverse({p1});"
-    },
-    {
-      "opcode": "LIST_SHUFFLE",
-      "category": "List",
-      "color": "#CC5B22",
-      "title": "List Shuffle",
-      "hint1": "List name",
-      "hint2": "",
-      "javaTemplate": "java.util.Collections.shuffle({p1});"
-    },
-    {
-      "opcode": "LIST_CONTAINS",
-      "category": "List",
-      "color": "#CC5B22",
-      "title": "List Contains Check",
-      "hint1": "List name",
-      "hint2": "Search item",
-      "javaTemplate": "Toast.makeText(this, {p1}.contains(\"{p2}\") ? \"Found\" : \"Not found\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "IF_EQUALS",
-      "category": "Control",
-      "color": "#E1A91A",
-      "title": "If Var == Value (Toast)",
-      "hint1": "Variable",
-      "hint2": "Expected=ToastMsg",
-      "javaTemplate": "if (\"{p2}\".equals(String.valueOf({p1}))) Toast.makeText(this, \"Match!\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "IF_NOT_EMPTY",
-      "category": "Control",
-      "color": "#E1A91A",
-      "title": "If Field Not Empty",
-      "hint1": "Widget/Var",
-      "hint2": "Message if valid",
-      "javaTemplate": "if (!\"{p1}\".isEmpty()) Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "IF_EMPTY",
-      "category": "Control",
-      "color": "#E1A91A",
-      "title": "If Field Empty (Warn)",
-      "hint1": "Widget/Var",
-      "hint2": "Warning toast",
-      "javaTemplate": "if (\"{p1}\".isEmpty()) Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "IF_ELSE_TOAST",
-      "category": "Control",
-      "color": "#E1A91A",
-      "title": "If / Else Toast",
-      "hint1": "Condition var",
-      "hint2": "TrueMsg|FalseMsg",
-      "javaTemplate": "Toast.makeText(this, {p1} ? \"{p2}\" : \"Else\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "REPEAT_TIMES",
-      "category": "Control",
-      "color": "#E1A91A",
-      "title": "Repeat N Times",
-      "hint1": "Count (e.g. 3)",
-      "hint2": "Toast message",
-      "javaTemplate": "for (int i = 0; i < {p1}; i++) { Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show(); }"
-    },
-    {
-      "opcode": "DELAY_MS",
-      "category": "Control",
-      "color": "#E1A91A",
-      "title": "After Delay (ms)",
-      "hint1": "Milliseconds (500)",
-      "hint2": "Toast message",
-      "javaTemplate": "new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show(), {p1});"
-    },
-    {
-      "opcode": "RUN_UI",
-      "category": "Control",
-      "color": "#E1A91A",
-      "title": "Run on UI Thread",
-      "hint1": "Toast message",
-      "hint2": "",
-      "javaTemplate": "runOnUiThread(() -> Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show());"
-    },
-    {
-      "opcode": "TRY_CATCH",
-      "category": "Control",
-      "color": "#E1A91A",
-      "title": "Try / Catch Guard",
-      "hint1": "Action note",
-      "hint2": "Fallback toast",
-      "javaTemplate": "try { Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show(); } catch (Exception e) { Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show(); }"
-    },
-    {
-      "opcode": "STOP_TIMER",
-      "category": "Control",
-      "color": "#E1A91A",
-      "title": "Stop Active Timer",
-      "hint1": "Timer name",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Timer stopped\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "RETURN_EARLY",
-      "category": "Control",
-      "color": "#E1A91A",
-      "title": "Return Early",
-      "hint1": "",
-      "hint2": "",
-      "javaTemplate": "return;"
-    },
-    {
-      "opcode": "OP_RANDOM",
-      "category": "Operator",
-      "color": "#5CB712",
-      "title": "Random Number -> Toast",
-      "hint1": "Min (1)",
-      "hint2": "Max (100)",
-      "javaTemplate": "Toast.makeText(this, String.valueOf(new java.util.Random().nextInt(100)), Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "OP_TIMESTAMP",
-      "category": "Operator",
-      "color": "#5CB712",
-      "title": "Current Timestamp",
-      "hint1": "Var name",
-      "hint2": "",
-      "javaTemplate": "long {p1} = System.currentTimeMillis();"
-    },
-    {
-      "opcode": "OP_FORMAT_NUM",
-      "category": "Operator",
-      "color": "#5CB712",
-      "title": "Format Currency (₹)",
-      "hint1": "Amount",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Rs. \" + \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "OP_LENGTH",
-      "category": "Operator",
-      "color": "#5CB712",
-      "title": "String Length -> Toast",
-      "hint1": "Text or Var",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Length: \" + \"{p1}\".length(), Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "OP_CONTAINS",
-      "category": "Operator",
-      "color": "#5CB712",
-      "title": "Text Contains Check",
-      "hint1": "Text",
-      "hint2": "Search word",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\".contains(\"{p2}\") ? \"Contains\" : \"No match\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "OP_MATH_ADD",
-      "category": "Operator",
-      "color": "#5CB712",
-      "title": "Add Two Numbers",
-      "hint1": "A",
-      "hint2": "B",
-      "javaTemplate": "Toast.makeText(this, String.valueOf({p1} + {p2}), Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "OP_MATH_PCT",
-      "category": "Operator",
-      "color": "#5CB712",
-      "title": "Calculate Percentage",
-      "hint1": "Part",
-      "hint2": "Total",
-      "javaTemplate": "Toast.makeText(this, ({p1} / {p2}) * 100 + \"%\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "OP_IS_EMAIL",
-      "category": "Operator",
-      "color": "#5CB712",
-      "title": "Validate Email Format",
-      "hint1": "Email var",
-      "hint2": "Error toast",
-      "javaTemplate": "if (!android.util.Patterns.EMAIL_ADDRESS.matcher(\"{p1}\").matches()) Toast.makeText(this, \"{p2}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SET_TEXT",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Set Text",
-      "hint1": "Widget label",
-      "hint2": "New text",
-      "javaTemplate": "findViewById(getResources().getIdentifier(\"{p1}\", \"id\", getPackageName())).setVisibility(View.VISIBLE);"
-    },
-    {
-      "opcode": "APPEND_TEXT",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Append Text",
-      "hint1": "Widget label",
-      "hint2": "Suffix",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "GET_TEXT",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Get Text -> Var",
-      "hint1": "Widget label",
-      "hint2": "Var name",
-      "javaTemplate": "String {p2} = \"{p1}\";"
-    },
-    {
-      "opcode": "SET_HINT",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Set Input Hint",
-      "hint1": "Widget label",
-      "hint2": "Hint text",
-      "javaTemplate": "Toast.makeText(this, \"{p1}: {p2}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SET_TEXT_COLOR",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Set Text Color",
-      "hint1": "Widget label",
-      "hint2": "HEX (#00FF87)",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SET_TEXT_SIZE",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Set Text Size (sp)",
-      "hint1": "Widget label",
-      "hint2": "Size (e.g. 20)",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SET_BG_COLOR",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Set Background Color",
-      "hint1": "Widget label",
-      "hint2": "HEX (#14241C)",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SET_VISIBILITY",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Set Visibility",
-      "hint1": "Widget label",
-      "hint2": "VISIBLE / INVISIBLE / GONE",
-      "javaTemplate": "Toast.makeText(this, \"{p1} -> {p2}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "TOGGLE_VISIBILITY",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Toggle Show / Hide",
-      "hint1": "Widget label",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SET_ENABLED",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Set Enabled",
-      "hint1": "Widget label",
-      "hint2": "true / false",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SET_ALPHA",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Set Opacity (0.0-1.0)",
-      "hint1": "Widget label",
-      "hint2": "Alpha (e.g. 0.5)",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SET_PROGRESS",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Set Progress Value",
-      "hint1": "Widget label",
-      "hint2": "0 - 100",
-      "javaTemplate": "Toast.makeText(this, \"{p1}: {p2}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SET_CHECKED",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Set Switch/Check",
-      "hint1": "Widget label",
-      "hint2": "true / false",
-      "javaTemplate": "Toast.makeText(this, \"{p1}: {p2}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SET_ROTATION",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Rotate View (deg)",
-      "hint1": "Widget label",
-      "hint2": "Degrees (e.g. 15)",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "ANIMATE_PULSE",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Animate Pulse",
-      "hint1": "Widget label",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "ANIMATE_FADE_IN",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Animate Fade In",
-      "hint1": "Widget label",
-      "hint2": "Duration ms (350)",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "ANIMATE_BOUNCE",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Animate Bounce",
-      "hint1": "Widget label",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "HIDE_KEYBOARD",
-      "category": "View",
-      "color": "#4A6CD4",
-      "title": "Hide Soft Keyboard",
-      "hint1": "",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Keyboard hidden\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "{raw1}"
     },
     {
       "opcode": "SHOW_TOAST",
-      "category": "Component",
-      "color": "#2CA5E2",
+      "category": "Core",
+      "color": "#00FF87",
       "title": "Show Toast",
-      "hint1": "Message text",
+      "hint1": "Message",
       "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();"
+      "javaTemplate": "ZxUiHelper.toast(this, \"{p1}\");"
     },
     {
       "opcode": "SHOW_TOAST_LONG",
-      "category": "Component",
-      "color": "#2CA5E2",
+      "category": "Core",
+      "color": "#00FF87",
       "title": "Show Long Toast",
-      "hint1": "Message text",
+      "hint1": "Message",
       "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_LONG).show();"
-    },
-    {
-      "opcode": "SHOW_SNACKBAR",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "Show Snackbar",
-      "hint1": "Message text",
-      "hint2": "Action label",
-      "javaTemplate": "Toast.makeText(this, \"{p1}\", Toast.LENGTH_LONG).show();"
-    },
-    {
-      "opcode": "SHOW_DIALOG",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "Show Alert Dialog",
-      "hint1": "Title",
-      "hint2": "Message",
-      "javaTemplate": "new android.app.AlertDialog.Builder(this).setTitle(\"{p1}\").setMessage(\"{p2}\").setPositiveButton(\"OK\", null).show();"
-    },
-    {
-      "opcode": "SHOW_CONFIRM",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "Confirm Dialog (Yes/No)",
-      "hint1": "Title",
-      "hint2": "Question",
-      "javaTemplate": "new android.app.AlertDialog.Builder(this).setTitle(\"{p1}\").setMessage(\"{p2}\").setPositiveButton(\"Yes\", null).setNegativeButton(\"No\", null).show();"
+      "javaTemplate": "ZxUiHelper.toastLong(this, \"{p1}\");"
     },
     {
       "opcode": "COPY_CLIPBOARD",
-      "category": "Component",
-      "color": "#2CA5E2",
+      "category": "Core",
+      "color": "#00FF87",
       "title": "Copy to Clipboard",
       "hint1": "Text to copy",
       "hint2": "",
-      "javaTemplate": "((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText(\"ZX\", \"{p1}\"));"
+      "javaTemplate": "ZxUiHelper.copyText(this, \"{p1}\");"
     },
     {
       "opcode": "VIBRATE",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "Vibrate Device (ms)",
-      "hint1": "Duration ms (80)",
+      "category": "Core",
+      "color": "#00FF87",
+      "title": "Vibrate (ms)",
+      "hint1": "Duration ms (e.g. 100)",
       "hint2": "",
-      "javaTemplate": "{ android.os.Vibrator v = (android.os.Vibrator)getSystemService(VIBRATOR_SERVICE); if (v != null) v.vibrate(80); }"
+      "javaTemplate": "ZxUiHelper.vibrate(this, {num1:100}L);"
     },
     {
-      "opcode": "SAVE_PREF",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "SharedPref Set",
-      "hint1": "Key name",
-      "hint2": "Value",
-      "javaTemplate": "getSharedPreferences(\"zx_prefs\", MODE_PRIVATE).edit().putString(\"{p1}\", \"{p2}\").apply();"
+      "opcode": "DELAY_MS",
+      "category": "Core",
+      "color": "#00FF87",
+      "title": "Delay (ms) & Show Toast",
+      "hint1": "Delay in ms (e.g. 1500)",
+      "hint2": "Message after delay",
+      "javaTemplate": "new Handler(Looper.getMainLooper()).postDelayed(() -> ZxUiHelper.toast(this, \"{p2}\"), {num1:1000}L);"
     },
     {
-      "opcode": "READ_PREF",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "SharedPref Get -> Toast",
-      "hint1": "Key name",
-      "hint2": "Default value",
-      "javaTemplate": "Toast.makeText(this, getSharedPreferences(\"zx_prefs\", MODE_PRIVATE).getString(\"{p1}\", \"{p2}\"), Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "REMOVE_PREF",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "SharedPref Remove",
-      "hint1": "Key name",
+      "opcode": "SWITCH_ACTIVITY",
+      "category": "Activity",
+      "color": "#A485FF",
+      "title": "Switch Activity",
+      "hint1": "Target Activity (e.g. HomeActivity)",
       "hint2": "",
-      "javaTemplate": "getSharedPreferences(\"zx_prefs\", MODE_PRIVATE).edit().remove(\"{p1}\").apply();"
+      "javaTemplate": "ZxUiHelper.switchActivity(this, \"{p1}\");"
     },
     {
-      "opcode": "CLEAR_PREFS",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "SharedPref Clear All",
+      "opcode": "SWITCH_ACTIVITY_DELAY",
+      "category": "Activity",
+      "color": "#A485FF",
+      "title": "Switch Activity with Time (ms)",
+      "hint1": "Target Activity (e.g. HomeActivity)",
+      "hint2": "Delay in ms (e.g. 2000)",
+      "javaTemplate": "ZxUiHelper.switchActivityWithDelay(this, \"{p1}\", {num2:1500}L);"
+    },
+    {
+      "opcode": "FINISH_AFFINITY",
+      "category": "Activity",
+      "color": "#A485FF",
+      "title": "Finish Affinity (Close App)",
       "hint1": "",
       "hint2": "",
-      "javaTemplate": "getSharedPreferences(\"zx_prefs\", MODE_PRIVATE).edit().clear().apply();"
-    },
-    {
-      "opcode": "LOG_DEBUG",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "Log Debug (Console)",
-      "hint1": "Tag",
-      "hint2": "Message",
-      "javaTemplate": "android.util.Log.d(\"{p1}\", \"{p2}\");"
-    },
-    {
-      "opcode": "LOG_ERROR",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "Log Error (Console)",
-      "hint1": "Tag",
-      "hint2": "Message",
-      "javaTemplate": "android.util.Log.e(\"{p1}\", \"{p2}\");"
-    },
-    {
-      "opcode": "DEVICE_INFO",
-      "category": "Component",
-      "color": "#2CA5E2",
-      "title": "Show Device Info",
-      "hint1": "",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, android.os.Build.MODEL, Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "OPEN_SCREEN",
-      "category": "Intent",
-      "color": "#6C5CE7",
-      "title": "Open Screen / Activity",
-      "hint1": "Activity name",
-      "hint2": "",
-      "javaTemplate": "startActivity(new Intent(this, {p1}.class));"
-    },
-    {
-      "opcode": "OPEN_SCREEN_EXTRA",
-      "category": "Intent",
-      "color": "#6C5CE7",
-      "title": "Open Screen + Extra",
-      "hint1": "ActivityName|key",
-      "hint2": "value",
-      "javaTemplate": "startActivity(new Intent(this, {p1}.class));"
+      "javaTemplate": "ZxUiHelper.finishAll(this);"
     },
     {
       "opcode": "GO_BACK",
-      "category": "Intent",
-      "color": "#6C5CE7",
-      "title": "Close Screen (finish)",
+      "category": "Activity",
+      "color": "#A485FF",
+      "title": "Go Back (finish)",
       "hint1": "",
       "hint2": "",
       "javaTemplate": "finish();"
     },
     {
       "opcode": "OPEN_URL",
-      "category": "Intent",
-      "color": "#6C5CE7",
-      "title": "Open URL in Browser",
+      "category": "Activity",
+      "color": "#A485FF",
+      "title": "Open URL",
       "hint1": "https://example.com",
       "hint2": "",
-      "javaTemplate": "startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"{p1}\")));"
+      "javaTemplate": "try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"{p1}\"))); } catch (Exception _e) { ZxUiHelper.toast(this, \"Cannot open link\"); }"
     },
     {
       "opcode": "SHARE_TEXT",
-      "category": "Intent",
-      "color": "#6C5CE7",
-      "title": "Share Text Sheet",
-      "hint1": "Message to share",
+      "category": "Activity",
+      "color": "#A485FF",
+      "title": "Share Text",
+      "hint1": "Text to share",
       "hint2": "",
-      "javaTemplate": "{ Intent si = new Intent(Intent.ACTION_SEND); si.setType(\"text/plain\"); si.putExtra(Intent.EXTRA_TEXT, \"{p1}\"); startActivity(Intent.createChooser(si, \"Share\")); }"
+      "javaTemplate": "{ Intent _si = new Intent(Intent.ACTION_SEND); _si.setType(\"text/plain\"); _si.putExtra(Intent.EXTRA_TEXT, \"{p1}\"); startActivity(Intent.createChooser(_si, \"Share\")); }"
     },
     {
       "opcode": "DIAL_PHONE",
-      "category": "Intent",
-      "color": "#6C5CE7",
+      "category": "Activity",
+      "color": "#A485FF",
       "title": "Dial Phone Number",
-      "hint1": "+919876543210",
+      "hint1": "Phone number",
       "hint2": "",
-      "javaTemplate": "startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(\"tel:{p1}\")));"
+      "javaTemplate": "try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(\"tel:{p1}\"))); } catch (Exception _e) { ZxUiHelper.toast(this, \"Cannot dial\"); }"
     },
     {
       "opcode": "SEND_EMAIL",
-      "category": "Intent",
-      "color": "#6C5CE7",
-      "title": "Send Email Intent",
-      "hint1": "support@example.com",
-      "hint2": "Subject",
-      "javaTemplate": "startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse(\"mailto:{p1}\")));"
-    },
-    {
-      "opcode": "OPEN_WHATSAPP",
-      "category": "Intent",
-      "color": "#6C5CE7",
-      "title": "Open WhatsApp Chat",
-      "hint1": "+919876543210",
-      "hint2": "Message",
-      "javaTemplate": "startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"https://wa.me/{p1}\")));"
-    },
-    {
-      "opcode": "OPEN_PLAYSTORE",
-      "category": "Intent",
-      "color": "#6C5CE7",
-      "title": "Open Play Store App",
-      "hint1": "com.package.name",
+      "category": "Activity",
+      "color": "#A485FF",
+      "title": "Send Email",
+      "hint1": "Email address",
       "hint2": "",
-      "javaTemplate": "startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"market://details?id={p1}\")));"
+      "javaTemplate": "try { startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse(\"mailto:{p1}\"))); } catch (Exception _e) { ZxUiHelper.toast(this, \"No email app\"); }"
     },
     {
-      "opcode": "OPEN_APP",
-      "category": "Intent",
-      "color": "#6C5CE7",
-      "title": "Launch External App",
-      "hint1": "com.package.name",
+      "opcode": "LOGIN_IN_LOGIC",
+      "category": "Auth",
+      "color": "#FF9100",
+      "title": "Login In Logic (Auto Backend)",
+      "hint1": "Email address (or edit var in Code)",
+      "hint2": "Password (min 6 chars)",
+      "javaTemplate": "ZxUiHelper.login(this, \"{p1}\", \"{p2}\", (_ok, _msg) -> { if (_ok) ZxUiHelper.showDialog(this, \"Login Success\", _msg, \"OK\", null); else ZxUiHelper.showDialog(this, \"Login Failed\", _msg, \"Retry\", null); });"
+    },
+    {
+      "opcode": "SIGN_UP_LOGIC",
+      "category": "Auth",
+      "color": "#FF9100",
+      "title": "Sign Up Logic (Auto Backend)",
+      "hint1": "Email address",
+      "hint2": "Password (min 6 chars)",
+      "javaTemplate": "ZxUiHelper.signUp(this, \"User\", \"{p1}\", \"{p2}\", (_ok, _msg) -> ZxUiHelper.showDialog(this, _ok ? \"Account Created\" : \"Sign Up Failed\", _msg, \"OK\", null));"
+    },
+    {
+      "opcode": "RESET_PASSWORD_LOGIC",
+      "category": "Auth",
+      "color": "#FF9100",
+      "title": "Reset Password Logic",
+      "hint1": "User email address",
       "hint2": "",
-      "javaTemplate": "{ Intent li = getPackageManager().getLaunchIntentForPackage(\"{p1}\"); if (li != null) startActivity(li); else Toast.makeText(this, \"App not found\", Toast.LENGTH_SHORT).show(); }"
+      "javaTemplate": "ZxUiHelper.resetPassword(this, \"{p1}\", (_ok, _msg) -> ZxUiHelper.showDialog(this, _ok ? \"Email Sent\" : \"Failed\", _msg, \"OK\", null));"
     },
     {
-      "opcode": "FILE_WRITE",
-      "category": "File",
-      "color": "#00B894",
-      "title": "Write Text File",
-      "hint1": "filename.txt",
-      "hint2": "Content",
-      "javaTemplate": "{ try { java.io.FileOutputStream fos = openFileOutput(\"{p1}\", MODE_PRIVATE); fos.write(\"{p2}\".getBytes(java.nio.charset.StandardCharsets.UTF_8)); fos.close(); } catch (Exception e) { Toast.makeText(this, \"Save failed\", Toast.LENGTH_SHORT).show(); } }"
-    },
-    {
-      "opcode": "FILE_READ",
-      "category": "File",
-      "color": "#00B894",
-      "title": "Read File -> Toast",
-      "hint1": "filename.txt",
+      "opcode": "LOGOUT_LOGIC",
+      "category": "Auth",
+      "color": "#FF9100",
+      "title": "Logout User",
+      "hint1": "Message after logout",
       "hint2": "",
-      "javaTemplate": "{ try { java.io.FileInputStream fis = openFileInput(\"{p1}\"); byte[] buf = new byte[fis.available()]; fis.read(buf); fis.close(); Toast.makeText(this, new String(buf, java.nio.charset.StandardCharsets.UTF_8), Toast.LENGTH_LONG).show(); } catch (Exception e) { Toast.makeText(this, \"Read failed\", Toast.LENGTH_SHORT).show(); } }"
+      "javaTemplate": "{ ZxUiHelper.logout(this); ZxUiHelper.toast(this, \"{p1}\"); }"
     },
     {
-      "opcode": "FILE_DELETE",
-      "category": "File",
-      "color": "#00B894",
-      "title": "Delete File",
-      "hint1": "filename.txt",
-      "hint2": "",
-      "javaTemplate": "deleteFile(\"{p1}\");"
+      "opcode": "SHOW_DIALOG",
+      "category": "Dialog",
+      "color": "#00E5FF",
+      "title": "Dark-Neon Dialog Box",
+      "hint1": "Dialog Title",
+      "hint2": "Dialog Message",
+      "javaTemplate": "ZxUiHelper.showDialog(this, \"{p1}\", \"{p2}\", \"OK\", null);"
     },
     {
-      "opcode": "FILE_EXISTS",
-      "category": "File",
-      "color": "#00B894",
-      "title": "Check File Exists",
-      "hint1": "filename.txt",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, getFileStreamPath(\"{p1}\").exists() ? \"File exists\" : \"No file\", Toast.LENGTH_SHORT).show();"
+      "opcode": "SHOW_CONFIRM_DIALOG",
+      "category": "Dialog",
+      "color": "#00E5FF",
+      "title": "Confirm Dialog (OK / Cancel)",
+      "hint1": "Dialog Title",
+      "hint2": "Question / Message",
+      "javaTemplate": "ZxUiHelper.showConfirmDialog(this, \"{p1}\", \"{p2}\", \"Confirm\", \"Cancel\", () -> ZxUiHelper.toast(this, \"Confirmed\"), null);"
     },
     {
-      "opcode": "JSON_PUT",
-      "category": "File",
-      "color": "#00B894",
-      "title": "JSON Put Key/Value",
-      "hint1": "Key",
-      "hint2": "Value",
-      "javaTemplate": "{ try { org.json.JSONObject o = new org.json.JSONObject(); o.put(\"{p1}\", \"{p2}\"); Toast.makeText(this, o.toString(), Toast.LENGTH_LONG).show(); } catch (Exception e) {} }"
-    },
-    {
-      "opcode": "JSON_GET",
-      "category": "File",
-      "color": "#00B894",
-      "title": "JSON Get Key -> Toast",
-      "hint1": "Key",
-      "hint2": "Fallback",
-      "javaTemplate": "Toast.makeText(this, \"{p1} = {p2}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "MKDIR",
-      "category": "File",
-      "color": "#00B894",
-      "title": "Create Folder",
-      "hint1": "Folder path",
-      "hint2": "",
-      "javaTemplate": "new java.io.File(\"{p1}\").mkdirs();"
+      "opcode": "CHECK_CONNECTION",
+      "category": "Network",
+      "color": "#2979FF",
+      "title": "Check Internet Connection",
+      "hint1": "Online message (optional)",
+      "hint2": "Offline message (optional)",
+      "javaTemplate": "if (ZxUiHelper.isConnected(this)) { ZxUiHelper.toast(this, \"{p1}\".isEmpty() ? \"Internet Connected\" : \"{p1}\"); } else { ZxUiHelper.showDialog(this, \"Offline\", \"{p2}\".isEmpty() ? \"Please check your internet connection.\" : \"{p2}\", \"OK\", null); }"
     },
     {
       "opcode": "HTTP_GET",
       "category": "Network",
-      "color": "#0984E3",
+      "color": "#2979FF",
       "title": "HTTP GET Request",
       "hint1": "https://api.example.com/data",
       "hint2": "",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setConnectTimeout(5000); int code = c.getResponseCode(); c.disconnect(); runOnUiThread(() -> Toast.makeText(this, \"HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"HTTP error\", Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "javaTemplate": "ZxUiHelper.httpRequest(this, \"GET\", \"{p1}\", null, null, null, (_ok, _res) -> ZxUiHelper.showDialog(this, _ok ? \"GET Success\" : \"GET Error\", _res, \"OK\", null));"
     },
     {
       "opcode": "HTTP_POST",
       "category": "Network",
-      "color": "#0984E3",
+      "color": "#2979FF",
       "title": "HTTP POST JSON",
       "hint1": "https://api.example.com/items",
-      "hint2": "{\"key\":\"val\"}",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"POST\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(java.nio.charset.StandardCharsets.UTF_8)); int code = c.getResponseCode(); c.disconnect(); runOnUiThread(() -> Toast.makeText(this, \"HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"HTTP error\", Toast.LENGTH_SHORT).show()); } }).start(); }"
-    },
-    {
-      "opcode": "HTTP_PUT",
-      "category": "Network",
-      "color": "#0984E3",
-      "title": "HTTP PUT JSON",
-      "hint1": "https://api.example.com/items/1",
-      "hint2": "{\"status\":\"ok\"}",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"PUT\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(java.nio.charset.StandardCharsets.UTF_8)); int code = c.getResponseCode(); c.disconnect(); runOnUiThread(() -> Toast.makeText(this, \"HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"HTTP error\", Toast.LENGTH_SHORT).show()); } }).start(); }"
-    },
-    {
-      "opcode": "HTTP_DELETE",
-      "category": "Network",
-      "color": "#0984E3",
-      "title": "HTTP DELETE",
-      "hint1": "https://api.example.com/items/1",
-      "hint2": "",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"DELETE\"); c.setConnectTimeout(5000); int code = c.getResponseCode(); c.disconnect(); runOnUiThread(() -> Toast.makeText(this, \"HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"HTTP error\", Toast.LENGTH_SHORT).show()); } }).start(); }"
-    },
-    {
-      "opcode": "CHECK_ONLINE",
-      "category": "Network",
-      "color": "#0984E3",
-      "title": "Check Internet Status",
-      "hint1": "",
-      "hint2": "",
-      "javaTemplate": "{ android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(android.content.Context.CONNECTIVITY_SERVICE); android.net.NetworkInfo ni = cm != null ? cm.getActiveNetworkInfo() : null; boolean online = ni != null && ni.isConnected(); Toast.makeText(this, online ? \"Online\" : \"{p1}\", Toast.LENGTH_SHORT).show(); }"
-    },
-    {
-      "opcode": "DOWNLOAD_FILE",
-      "category": "Network",
-      "color": "#0984E3",
-      "title": "Download File URL",
-      "hint1": "https://example.com/file.zip",
-      "hint2": "file.zip",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); java.io.InputStream in = c.getInputStream(); java.io.FileOutputStream fos = openFileOutput(\"downloaded_file\", MODE_PRIVATE); byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) fos.write(buf, 0, n); fos.close(); in.close(); runOnUiThread(() -> Toast.makeText(this, \"Downloaded\", Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Download failed\", Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "hint2": "JSON body",
+      "javaTemplate": "ZxUiHelper.httpRequest(this, \"POST\", \"{p1}\", \"{p2}\", null, null, (_ok, _res) -> ZxUiHelper.toast(this, _res));"
     },
     {
       "opcode": "PARSE_JSON",
       "category": "Network",
-      "color": "#0984E3",
-      "title": "Parse JSON Response",
-      "hint1": "Var name",
-      "hint2": "Key path",
-      "javaTemplate": "{ try { org.json.JSONObject o = new org.json.JSONObject(\"{p1}\"); Toast.makeText(this, o.optString(\"{p2}\"), Toast.LENGTH_LONG).show(); } catch (Exception e) { Toast.makeText(this, \"JSON error\", Toast.LENGTH_SHORT).show(); } }"
+      "color": "#2979FF",
+      "title": "Parse JSON Field & Toast",
+      "hint1": "JSON string",
+      "hint2": "Key name",
+      "javaTemplate": "ZxUiHelper.toast(this, ZxUiHelper.parseJsonField(\"{p1}\", \"{p2}\"));"
     },
     {
-      "opcode": "FB_LOGIN",
-      "category": "Firebase",
-      "color": "#FF7600",
-      "title": "Firebase Email Login",
-      "hint1": "Email var/value",
-      "hint2": "Password var/value",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={p2}\").openConnection(); c.setRequestMethod(\"POST\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); String body = \"{\\\"email\\\":\\\"{p1}\\\",\\\"returnSecureToken\\\":true}\"; c.getOutputStream().write(body.getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, code == 200 ? \"Firebase login OK\" : \"Firebase HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"FB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "opcode": "SET_TEXT",
+      "category": "View",
+      "color": "#5C6BC0",
+      "title": "Set View Text",
+      "hint1": "Widget label or id (e.g. w0)",
+      "hint2": "New text",
+      "javaTemplate": "ZxUiHelper.setText(zxViews, \"{p1}\", \"{p2}\");"
     },
     {
-      "opcode": "FB_REGISTER",
-      "category": "Firebase",
-      "color": "#FF7600",
-      "title": "Firebase Create Account",
-      "hint1": "Email",
-      "hint2": "Password",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"https://identitytoolkit.googleapis.com/v1/accounts:signUp?key={p2}\").openConnection(); c.setRequestMethod(\"POST\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); String body = \"{\\\"email\\\":\\\"{p1}\\\",\\\"returnSecureToken\\\":true}\"; c.getOutputStream().write(body.getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, code == 200 ? \"Firebase signup OK\" : \"Firebase HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"FB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "opcode": "SET_TEXT_COLOR",
+      "category": "View",
+      "color": "#5C6BC0",
+      "title": "Set Text Color",
+      "hint1": "Widget label or id",
+      "hint2": "Hex color (e.g. #00FF87)",
+      "javaTemplate": "ZxUiHelper.setTextColor(zxViews, \"{p1}\", \"{p2}\");"
     },
     {
-      "opcode": "FB_LOGOUT",
-      "category": "Firebase",
-      "color": "#FF7600",
-      "title": "Firebase Sign Out",
+      "opcode": "SET_BG_COLOR",
+      "category": "View",
+      "color": "#5C6BC0",
+      "title": "Set Background Color",
+      "hint1": "Widget label or id",
+      "hint2": "Hex color (e.g. #103324)",
+      "javaTemplate": "ZxUiHelper.setBgColor(zxViews, \"{p1}\", \"{p2}\");"
+    },
+    {
+      "opcode": "SET_VISIBILITY",
+      "category": "View",
+      "color": "#5C6BC0",
+      "title": "Set Visibility",
+      "hint1": "Widget label or id",
+      "hint2": "VISIBLE / INVISIBLE / GONE",
+      "javaTemplate": "ZxUiHelper.setVisibility(zxViews, \"{p1}\", \"{p2}\");"
+    },
+    {
+      "opcode": "SET_PROGRESS",
+      "category": "View",
+      "color": "#5C6BC0",
+      "title": "Set Progress (0-100)",
+      "hint1": "ProgressBar label or id",
+      "hint2": "Value (0-100)",
+      "javaTemplate": "ZxUiHelper.setProgress(zxViews, \"{p1}\", {num2:50});"
+    },
+    {
+      "opcode": "SET_CHECKED",
+      "category": "View",
+      "color": "#5C6BC0",
+      "title": "Set Switch / CheckBox",
+      "hint1": "Widget label or id",
+      "hint2": "true or false",
+      "javaTemplate": "ZxUiHelper.setChecked(zxViews, \"{p1}\", \"true\".equalsIgnoreCase(\"{p2}\"));"
+    },
+    {
+      "opcode": "SET_ALPHA",
+      "category": "View",
+      "color": "#5C6BC0",
+      "title": "Set Opacity (0.0 - 1.0)",
+      "hint1": "Widget label or id",
+      "hint2": "Alpha (e.g. 0.5)",
+      "javaTemplate": "ZxUiHelper.setAlpha(zxViews, \"{p1}\", {flt2:1.0}f);"
+    },
+    {
+      "opcode": "SAVE_PREF",
+      "category": "Storage",
+      "color": "#00B894",
+      "title": "Save SharedPref",
+      "hint1": "Key",
+      "hint2": "Value",
+      "javaTemplate": "ZxUiHelper.savePref(this, \"{p1}\", \"{p2}\");"
+    },
+    {
+      "opcode": "READ_PREF",
+      "category": "Storage",
+      "color": "#00B894",
+      "title": "Read SharedPref & Toast",
+      "hint1": "Key",
+      "hint2": "Default value",
+      "javaTemplate": "ZxUiHelper.toast(this, ZxUiHelper.readPref(this, \"{p1}\", \"{p2}\"));"
+    },
+    {
+      "opcode": "REMOVE_PREF",
+      "category": "Storage",
+      "color": "#00B894",
+      "title": "Remove SharedPref",
+      "hint1": "Key",
+      "hint2": "",
+      "javaTemplate": "ZxUiHelper.removePref(this, \"{p1}\");"
+    },
+    {
+      "opcode": "CLEAR_PREFS",
+      "category": "Storage",
+      "color": "#00B894",
+      "title": "Clear All SharedPrefs",
       "hint1": "",
       "hint2": "",
-      "javaTemplate": "{ getSharedPreferences(\"zx_auth\", MODE_PRIVATE).edit().remove(\"fb_token\").apply(); Toast.makeText(this, \"Signed out\", Toast.LENGTH_SHORT).show(); }"
-    },
-    {
-      "opcode": "FB_RESET_PW",
-      "category": "Firebase",
-      "color": "#FF7600",
-      "title": "Firebase Reset Email",
-      "hint1": "Email",
-      "hint2": "",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key={p2}\").openConnection(); c.setRequestMethod(\"POST\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); String body = \"{\\\"requestType\\\":\\\"PASSWORD_RESET\\\",\\\"email\\\":\\\"{p1}\\\"}\"; c.getOutputStream().write(body.getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, code == 200 ? \"Reset email sent\" : \"HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "javaTemplate": "ZxUiHelper.clearPrefs(this);"
     },
     {
       "opcode": "FB_PUSH",
       "category": "Firebase",
       "color": "#FF7600",
-      "title": "Firebase RTDB Push",
-      "hint1": "Path (e.g. items)",
-      "hint2": "Payload text",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}.json\").openConnection(); c.setRequestMethod(\"POST\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"RTDB push HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"RTDB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "title": "Firebase Push Data",
+      "hint1": "Path (e.g. messages)",
+      "hint2": "JSON value",
+      "javaTemplate": "ZxFirebaseHelper.dbPush(this, \"{p1}\", \"{p2}\", (_ok, _res) -> ZxUiHelper.toast(this, _ok ? \"Saved to Firebase\" : _res));"
     },
     {
       "opcode": "FB_SET",
       "category": "Firebase",
       "color": "#FF7600",
-      "title": "Firebase RTDB Set",
-      "hint1": "Path (e.g. users/1)",
-      "hint2": "Value",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}.json\").openConnection(); c.setRequestMethod(\"PUT\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"RTDB set HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"RTDB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "title": "Firebase Set Data",
+      "hint1": "Path (e.g. users/profile)",
+      "hint2": "JSON value",
+      "javaTemplate": "ZxFirebaseHelper.dbSet(this, \"{p1}\", \"{p2}\", (_ok, _res) -> ZxUiHelper.toast(this, _ok ? \"Updated Firebase\" : _res));"
     },
     {
       "opcode": "FB_READ",
       "category": "Firebase",
       "color": "#FF7600",
-      "title": "Firebase RTDB Read",
-      "hint1": "Path (e.g. config)",
+      "title": "Firebase Read Data",
+      "hint1": "Path (e.g. users/profile)",
       "hint2": "",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}.json\").openConnection(); c.setRequestMethod(\"GET\"); java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream())); final String res = br.readLine(); br.close(); runOnUiThread(() -> Toast.makeText(this, res != null ? res : \"empty\", Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"RTDB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "javaTemplate": "ZxFirebaseHelper.dbRead(this, \"{p1}\", (_ok, _res) -> ZxUiHelper.showDialog(this, \"Firebase Data\", _res, \"OK\", null));"
     },
     {
       "opcode": "FB_DELETE",
       "category": "Firebase",
       "color": "#FF7600",
-      "title": "Firebase RTDB Delete",
-      "hint1": "Path",
+      "title": "Firebase Delete Data",
+      "hint1": "Path (e.g. items/1)",
       "hint2": "",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}.json\").openConnection(); c.setRequestMethod(\"DELETE\"); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"RTDB delete HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"RTDB Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
-    },
-    {
-      "opcode": "FS_ADD_DOC",
-      "category": "Firebase",
-      "color": "#FF7600",
-      "title": "Firestore Add Doc",
-      "hint1": "Collection",
-      "hint2": "JSON data",
-      "javaTemplate": "Toast.makeText(this, \"Firestore add to {p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "FS_GET_COL",
-      "category": "Firebase",
-      "color": "#FF7600",
-      "title": "Firestore Get Collection",
-      "hint1": "Collection",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Firestore get {p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "FCM_SUB",
-      "category": "Firebase",
-      "color": "#FF7600",
-      "title": "FCM Subscribe Topic",
-      "hint1": "Topic name",
-      "hint2": "",
-      "javaTemplate": "Toast.makeText(this, \"Subscribed: {p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SB_SIGN_IN",
-      "category": "Supabase",
-      "color": "#00FF87",
-      "title": "Supabase Sign In",
-      "hint1": "Email",
-      "hint2": "Password",
-      "javaTemplate": "Toast.makeText(this, \"Supabase sign in: {p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SB_SIGN_UP",
-      "category": "Supabase",
-      "color": "#00FF87",
-      "title": "Supabase Sign Up",
-      "hint1": "Email",
-      "hint2": "Password",
-      "javaTemplate": "Toast.makeText(this, \"Supabase sign up: {p1}\", Toast.LENGTH_SHORT).show();"
-    },
-    {
-      "opcode": "SB_SIGN_OUT",
-      "category": "Supabase",
-      "color": "#00FF87",
-      "title": "Supabase Sign Out",
-      "hint1": "",
-      "hint2": "",
-      "javaTemplate": "{ getSharedPreferences(\"zx_auth\", MODE_PRIVATE).edit().remove(\"sb_token\").apply(); Toast.makeText(this, \"Supabase signed out\", Toast.LENGTH_SHORT).show(); }"
+      "javaTemplate": "ZxFirebaseHelper.dbDelete(this, \"{p1}\", (_ok, _res) -> ZxUiHelper.toast(this, _ok ? \"Deleted\" : _res));"
     },
     {
       "opcode": "SB_SELECT",
       "category": "Supabase",
-      "color": "#00FF87",
-      "title": "Supabase Table Select",
-      "hint1": "Table name",
-      "hint2": "Query (*)",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"GET\"); c.setRequestProperty(\"apikey\", \"{p2}\"); java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream())); final String res = br.readLine(); br.close(); runOnUiThread(() -> Toast.makeText(this, res != null ? res : \"[]\", Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Supabase Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "color": "#00E676",
+      "title": "Supabase Select Rows",
+      "hint1": "Table name (e.g. products)",
+      "hint2": "Query (default: select=*)",
+      "javaTemplate": "ZxSupabaseHelper.select(this, \"{p1}\", \"{p2}\", (_ok, _res) -> ZxUiHelper.showDialog(this, \"Supabase Data\", _res, \"OK\", null));"
     },
     {
       "opcode": "SB_INSERT",
       "category": "Supabase",
-      "color": "#00FF87",
+      "color": "#00E676",
       "title": "Supabase Insert Row",
       "hint1": "Table name",
-      "hint2": "JSON row",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"POST\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"Supabase INSERT HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Supabase Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
-    },
-    {
-      "opcode": "SB_UPDATE",
-      "category": "Supabase",
-      "color": "#00FF87",
-      "title": "Supabase Update Row",
-      "hint1": "Table?id=eq.1",
-      "hint2": "JSON patch",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"PATCH\"); c.setRequestProperty(\"Content-Type\", \"application/json\"); c.setDoOutput(true); c.getOutputStream().write(\"{p2}\".getBytes(\"UTF-8\")); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"Supabase UPDATE HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Supabase Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "hint2": "JSON body",
+      "javaTemplate": "ZxSupabaseHelper.insert(this, \"{p1}\", \"{p2}\", (_ok, _res) -> ZxUiHelper.toast(this, _ok ? \"Inserted!\" : _res));"
     },
     {
       "opcode": "SB_DELETE",
       "category": "Supabase",
-      "color": "#00FF87",
+      "color": "#00E676",
       "title": "Supabase Delete Row",
-      "hint1": "Table?id=eq.1",
-      "hint2": "",
-      "javaTemplate": "{ new Thread(() -> { try { java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(\"{p1}\").openConnection(); c.setRequestMethod(\"DELETE\"); c.setRequestProperty(\"apikey\", \"{p2}\"); final int code = c.getResponseCode(); runOnUiThread(() -> Toast.makeText(this, \"Supabase DELETE HTTP \" + code, Toast.LENGTH_SHORT).show()); } catch (Exception e) { runOnUiThread(() -> Toast.makeText(this, \"Supabase Error: \" + e.getMessage(), Toast.LENGTH_SHORT).show()); } }).start(); }"
+      "hint1": "Table name",
+      "hint2": "Filter (e.g. id=eq.1)",
+      "javaTemplate": "ZxSupabaseHelper.delete(this, \"{p1}\", \"{p2}\", (_ok, _res) -> ZxUiHelper.toast(this, _ok ? \"Deleted!\" : _res));"
     },
     {
-      "opcode": "SB_UPLOAD",
-      "category": "Supabase",
-      "color": "#00FF87",
-      "title": "Supabase Storage Upload",
-      "hint1": "Bucket/path",
-      "hint2": "File name",
-      "javaTemplate": "Toast.makeText(this, \"Supabase upload: {p1}\", Toast.LENGTH_SHORT).show();"
+      "opcode": "ANIMATE_PULSE",
+      "category": "Animation",
+      "color": "#E040FB",
+      "title": "Pulse Animation",
+      "hint1": "Widget label or id",
+      "hint2": "",
+      "javaTemplate": "ZxUiHelper.animatePulse(zxViews, \"{p1}\");"
     },
     {
-      "opcode": "CUSTOM_JAVA",
-      "category": "MoreBlock",
-      "color": "#D63031",
-      "title": "Add Source Directly (Java)",
-      "hint1": "Java statement",
-      "hint2": "",
-      "javaTemplate": "{p1}"
-    },
-    {
-      "opcode": "CUSTOM_KOTLIN",
-      "category": "MoreBlock",
-      "color": "#D63031",
-      "title": "Add Source (Kotlin)",
-      "hint1": "Kotlin statement",
-      "hint2": "",
-      "javaTemplate": "// Kotlin code is not supported in Native Java projects: {p1}"
-    },
-    {
-      "opcode": "COMMENT",
-      "category": "MoreBlock",
-      "color": "#D63031",
-      "title": "Code Comment",
-      "hint1": "Note text",
-      "hint2": "",
-      "javaTemplate": "// {p1}"
-    },
-    {
-      "opcode": "TODO_NOTE",
-      "category": "MoreBlock",
-      "color": "#D63031",
-      "title": "TODO Marker",
-      "hint1": "Task reminder",
-      "hint2": "",
-      "javaTemplate": "// TODO: {p1}"
+      "opcode": "ANIMATE_FADE_IN",
+      "category": "Animation",
+      "color": "#E040FB",
+      "title": "Fade In Animation",
+      "hint1": "Widget label or id",
+      "hint2": "Duration ms (e.g. 400)",
+      "javaTemplate": "ZxUiHelper.animateFadeIn(zxViews, \"{p1}\", {num2:350}L);"
     }
   ]
 }

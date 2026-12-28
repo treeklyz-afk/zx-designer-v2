@@ -18,28 +18,38 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import com.zxdesigner.ui.BaseZxActivity;
 
 import com.zxdesigner.ZxApplication;
 import com.zxdesigner.activity.ActivityManagerActivity;
+import com.zxdesigner.codegen.CodeViewerActivity;
+import com.zxdesigner.codegen.ProjectCodeGenerator;
 import com.zxdesigner.model.ZxBackendSpec;
 import com.zxdesigner.model.ZxProject;
+import com.zxdesigner.ui.BaseZxActivity;
 import com.zxdesigner.util.ColorUtil;
+import com.zxdesigner.util.Responsive;
 import com.zxdesigner.util.UiKit;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 
 /**
- * Screen 7 — Backend Manager.
- * Selectable cards: No Backend, Firebase, Supabase, REST API, Other Supported Services.
- * Validates google-services.json package match and blocks private/service_role keys.
+ * Screen 7 — Upgraded Backend Manager (v2.8).
+ *
+ * Features:
+ * - Icon-enhanced Material 3 selectable cards (No Backend, Firebase, Supabase, REST API, Other)
+ * - Auto-wires permissions, project components, helper Java code & Gradle deps on toggle
+ * - Live Auto-Setup Summary card showing exact files/permissions/components added
+ * - 1-tap "Auto-Setup & View Code" launching CodeViewerActivity directly on the generated helper
+ * - Strict client-only key security (blocks Firebase private keys & Supabase service_role keys)
  */
 public class BackendManagerActivity extends BaseZxActivity {
     private ZxProject project;
     private boolean wizardMode = false;
     private LinearLayout configArea;
+    private LinearLayout autoSummaryArea;
     private TextView statusBanner;
 
     private final ActivityResultLauncher<String[]> jsonPicker =
@@ -54,19 +64,20 @@ public class BackendManagerActivity extends BaseZxActivity {
         wizardMode = getIntent().getBooleanExtra("wizard_mode", false);
         project = ZxApplication.get().projects().loadProject(pid);
         if (project == null) { finish(); return; }
+        if (project.backend == null) project.backend = new ZxBackendSpec();
 
         LinearLayout root = UiKit.makeRootVertical(this);
         root.addView(UiKit.makeTopBar(this, "Backend Manager",
-                wizardMode ? "Step 3 of 4 • Cloud Services" : project.appName,
+                wizardMode ? "Step 3 of 4 • Auto Cloud Setup" : project.appName + " • Auto-Code & Components",
                 wizardMode ? "Next →" : "Save", v -> {
-                    save();
+                    saveAndSync();
                     if (wizardMode) {
                         Intent i = new Intent(this, ActivityManagerActivity.class);
                         i.putExtra("project_id", project.id);
                         i.putExtra("wizard_mode", true);
                         startActivity(i);
                     } else {
-                        Toast.makeText(this, "Backend settings saved!", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(this, "Backend synced & saved!", Toast.LENGTH_SHORT).show();
                         finish();
                     }
                 }));
@@ -74,22 +85,43 @@ public class BackendManagerActivity extends BaseZxActivity {
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        int ph = com.zxdesigner.util.Responsive.padH(this);
-        body.setPadding(ph, ColorUtil.dp(this, 14), ph, ColorUtil.dp(this, 24));
+        int ph = Responsive.padH(this);
+        body.setPadding(ph, ColorUtil.dp(this, 14), ph, ColorUtil.dp(this, 28));
 
-        body.addView(UiKit.label(this, "Security: Never embed Firebase private credentials or Supabase service_role keys in generated APKs.", 12f, UiKit.AMBER, false));
+        // Security pill banner
+        LinearLayout secCard = new LinearLayout(this);
+        secCard.setOrientation(LinearLayout.HORIZONTAL);
+        secCard.setGravity(Gravity.CENTER_VERTICAL);
+        int sp = ColorUtil.dp(this, 12);
+        secCard.setPadding(sp, sp, sp, sp);
+        secCard.setBackground(ColorUtil.roundRect(Color.parseColor("#1D1708"), ColorUtil.dp(this, 14),
+                ColorUtil.dp(this, 1), Color.parseColor("#5C4310")));
+        secCard.addView(UiKit.iconBadge(this, "🛡", UiKit.AMBER, 38));
+        LinearLayout secCol = new LinearLayout(this);
+        secCol.setOrientation(LinearLayout.VERTICAL);
+        secCol.setPadding(ColorUtil.dp(this, 10), 0, 0, 0);
+        secCol.addView(UiKit.label(this, "Auto-Backend Security Active", 12.5f, UiKit.AMBER, true));
+        secCol.addView(UiKit.label(this, "Private keys & Supabase service_role keys are blocked automatically.", 11.5f, UiKit.TEXT_SECONDARY, false));
+        secCard.addView(secCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams sclp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sclp.bottomMargin = ColorUtil.dp(this, 10);
+        body.addView(secCard, sclp);
 
-        body.addView(UiKit.sectionLabel(this, "Choose Backend"));
-        addOptionCard(body, ZxBackendSpec.TYPE_NONE, "No Backend", "100% offline local app with zero cloud config");
-        addOptionCard(body, ZxBackendSpec.TYPE_FIREBASE, "Firebase", "Auth, Firestore, Realtime DB, Storage & Push");
-        addOptionCard(body, ZxBackendSpec.TYPE_SUPABASE, "Supabase", "Project URL, public anon key, Auth, DB & Storage");
-        addOptionCard(body, ZxBackendSpec.TYPE_REST, "REST API", "Connect custom JSON HTTP endpoints");
-        addOptionCard(body, ZxBackendSpec.TYPE_OTHER, "Other Supported Services", "Appwrite, PocketBase, custom SDKs");
+        body.addView(UiKit.sectionLabel(this, "Choose Backend (Auto-Imports Code & Components)"));
+        addOptionCard(body, ZxBackendSpec.TYPE_NONE, "○", UiKit.TEXT_SECONDARY,
+                "No Backend", "Offline local app with ZxUiHelper dialogs, prefs & local auth");
+        addOptionCard(body, ZxBackendSpec.TYPE_FIREBASE, "🔥", Color.parseColor("#FF9100"),
+                "Firebase", "Auto-adds Auth, RTDB, Firestore, Storage & google-services.json");
+        addOptionCard(body, ZxBackendSpec.TYPE_SUPABASE, "⚡", UiKit.NEON,
+                "Supabase", "Auto-adds GoTrue Auth, PostgREST DB & Storage (anon key)");
+        addOptionCard(body, ZxBackendSpec.TYPE_REST, "🌐", UiKit.CYAN,
+                "REST API", "Auto-adds ZxApiHelper GET / POST / PUT / DELETE client");
+        addOptionCard(body, ZxBackendSpec.TYPE_OTHER, "🧩", UiKit.PURPLE,
+                "Other Services", "Appwrite, PocketBase or any custom HTTPS endpoint");
 
         statusBanner = new TextView(this);
         statusBanner.setVisibility(View.GONE);
-        statusBanner.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 12.5f));
-        int sp = ColorUtil.dp(this, 12);
+        statusBanner.setTextSize(Responsive.safeSp(this, 12.5f));
         statusBanner.setPadding(sp, sp, sp, sp);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.bottomMargin = ColorUtil.dp(this, 12);
@@ -99,28 +131,57 @@ public class BackendManagerActivity extends BaseZxActivity {
         configArea.setOrientation(LinearLayout.VERTICAL);
         body.addView(configArea);
 
-        ScrollView scroll = com.zxdesigner.util.Responsive.wrapScrollable(this, body);
+        autoSummaryArea = new LinearLayout(this);
+        autoSummaryArea.setOrientation(LinearLayout.VERTICAL);
+        body.addView(autoSummaryArea);
+
+        ScrollView scroll = Responsive.wrapScrollable(this, body);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
+
         renderConfig();
+        renderAutoSummary();
     }
 
-    private void addOptionCard(LinearLayout parent, String type, String title, String sub) {
+    private void addOptionCard(LinearLayout parent, String type, String glyph, int accent, String title, String sub) {
         boolean selected = type.equals(project.backend.type);
         LinearLayout c = UiKit.makeCard(this, selected);
         c.setOrientation(LinearLayout.HORIZONTAL);
         c.setGravity(Gravity.CENTER_VERTICAL);
+        if (selected) {
+            c.setBackground(ColorUtil.gradientRect(
+                    Color.argb(60, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                    Color.parseColor("#0B0F15"),
+                    ColorUtil.dp(this, 18), ColorUtil.dp(this, 2), accent));
+        }
         c.setOnClickListener(v -> {
             project.backend.type = type;
-            save();
+            // Turn on practical defaults automatically so 1 tap works out of the box!
+            if (ZxBackendSpec.TYPE_FIREBASE.equals(type)
+                    && !project.backend.firebaseAuth && !project.backend.firebaseRealtimeDb
+                    && !project.backend.firebaseFirestore && !project.backend.firebaseStorage
+                    && !project.backend.firebasePush) {
+                project.backend.firebaseAuth = true;
+                project.backend.firebaseRealtimeDb = true;
+            } else if (ZxBackendSpec.TYPE_SUPABASE.equals(type)
+                    && !project.backend.supabaseAuth && !project.backend.supabaseDatabase
+                    && !project.backend.supabaseStorage) {
+                project.backend.supabaseAuth = true;
+                project.backend.supabaseDatabase = true;
+            }
+            saveAndSync();
             recreate();
         });
+
+        c.addView(UiKit.iconBadge(this, glyph, accent, 48));
+
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(ColorUtil.dp(this, 12), 0, ColorUtil.dp(this, 8), 0);
         col.addView(UiKit.label(this, title, 15.5f, Color.WHITE, true));
-        col.addView(UiKit.label(this, sub, 12f, UiKit.TEXT_SECONDARY, false));
+        col.addView(UiKit.label(this, sub, 11.8f, UiKit.TEXT_SECONDARY, false));
         c.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        c.addView(UiKit.badge(this, selected ? "ACTIVE" : "SELECT", selected ? UiKit.NEON : UiKit.TEXT_MUTED));
+        c.addView(UiKit.badge(this, selected ? "ON ✓" : "USE", selected ? accent : UiKit.TEXT_MUTED));
         parent.addView(c);
     }
 
@@ -131,25 +192,35 @@ public class BackendManagerActivity extends BaseZxActivity {
 
         if (ZxBackendSpec.TYPE_FIREBASE.equals(b.type)) {
             LinearLayout card = UiKit.makeCard(this, false);
-            card.addView(UiKit.label(this, "Firebase Configuration", 16f, Color.WHITE, true));
-            card.addView(UiKit.label(this, "Target package: " + project.packageName, 12f, UiKit.CYAN, false));
+            LinearLayout hdr = makeHeaderRow("🔥", Color.parseColor("#FF9100"),
+                    "Firebase Configuration", "Target package: " + project.packageName);
+            card.addView(hdr);
+
             if (b.firebaseValidated) {
                 showStatus("✓ Validated project '" + b.firebaseProjectId + "' for " + b.firebasePackageName, true);
             }
-            card.addView(UiKit.primaryButton(this, "Import google-services.json", v ->
-                    jsonPicker.launch(new String[]{"application/json", "*/*"})));
+            TextView importBtn = UiKit.primaryButton(this, "📄  Import google-services.json", v ->
+                    jsonPicker.launch(new String[]{"application/json", "*/*"}));
+            LinearLayout.LayoutParams ilp = (LinearLayout.LayoutParams) importBtn.getLayoutParams();
+            ilp.topMargin = ColorUtil.dp(this, 10);
+            card.addView(importBtn);
 
-            card.addView(UiKit.sectionLabel(this, "Enable Firebase Services"));
-            addCheck(card, "Authentication", b.firebaseAuth, checked -> { b.firebaseAuth = checked; save(); });
-            addCheck(card, "Cloud Firestore", b.firebaseFirestore, checked -> { b.firebaseFirestore = checked; save(); });
-            addCheck(card, "Realtime Database", b.firebaseRealtimeDb, checked -> { b.firebaseRealtimeDb = checked; save(); });
-            addCheck(card, "Cloud Storage", b.firebaseStorage, checked -> { b.firebaseStorage = checked; save(); });
-            addCheck(card, "Push Notifications (FCM)", b.firebasePush, checked -> { b.firebasePush = checked; save(); });
+            card.addView(UiKit.sectionLabel(this, "Enable Firebase Services (Auto-Wired)"));
+            addServiceCheck(card, "🔐", "Authentication", "Email/Password login, sign up & reset", b.firebaseAuth,
+                    checked -> { b.firebaseAuth = checked; saveAndSync(); renderAutoSummary(); });
+            addServiceCheck(card, "⚡", "Realtime Database", "push / set / read / delete JSON paths", b.firebaseRealtimeDb,
+                    checked -> { b.firebaseRealtimeDb = checked; saveAndSync(); renderAutoSummary(); });
+            addServiceCheck(card, "🗂", "Cloud Firestore", "Document collections via HTTPS REST", b.firebaseFirestore,
+                    checked -> { b.firebaseFirestore = checked; saveAndSync(); renderAutoSummary(); });
+            addServiceCheck(card, "☁", "Cloud Storage", "Media & file upload config + Gradle dep", b.firebaseStorage,
+                    checked -> { b.firebaseStorage = checked; saveAndSync(); renderAutoSummary(); });
+            addServiceCheck(card, "🔔", "Push Notifications (FCM)", "Adds POST_NOTIFICATIONS permission", b.firebasePush,
+                    checked -> { b.firebasePush = checked; saveAndSync(); renderAutoSummary(); });
             configArea.addView(card);
         } else if (ZxBackendSpec.TYPE_SUPABASE.equals(b.type)) {
             LinearLayout card = UiKit.makeCard(this, false);
-            card.addView(UiKit.label(this, "Supabase Configuration", 16f, Color.WHITE, true));
-            card.addView(UiKit.label(this, "Use only your public anon/publishable key.", 12f, UiKit.TEXT_SECONDARY, false));
+            card.addView(makeHeaderRow("⚡", UiKit.NEON,
+                    "Supabase Configuration", "Use only your public anon / publishable key"));
 
             EditText urlEt = UiKit.makeInput(this, "https://your-project.supabase.co", b.supabaseUrl, InputType.TYPE_TEXT_VARIATION_URI);
             EditText keyEt = UiKit.makeInput(this, "Anon / Publishable Key", b.supabaseAnonKey, 0);
@@ -165,8 +236,9 @@ public class BackendManagerActivity extends BaseZxActivity {
                 if (!vr.ok) { showStatus(vr.message, false); return; }
                 b.supabaseUrl = u;
                 b.supabaseAnonKey = k;
-                save();
-                showStatus("✓ Saved safely (project-specific config).", true);
+                saveAndSync();
+                renderAutoSummary();
+                showStatus("✓ Saved safely (public anon key only).", true);
             });
             TextView testBtn = UiKit.primaryButton(this, "Test Connection", v -> {
                 String u = urlEt.getText().toString().trim();
@@ -176,49 +248,164 @@ public class BackendManagerActivity extends BaseZxActivity {
                     BackendValidator.ValidationResult vr = BackendValidator.testSupabaseConnectionBlocking(u, k);
                     runOnUiThread(() -> {
                         b.supabaseConnected = vr.ok;
-                        if (vr.ok) { b.supabaseUrl = u; b.supabaseAnonKey = k; save(); }
+                        if (vr.ok) { b.supabaseUrl = u; b.supabaseAnonKey = k; saveAndSync(); renderAutoSummary(); }
                         showStatus(vr.message, vr.ok);
                     });
                 }).start();
             });
-            LinearLayout btns = UiKit.makeResponsivePair(this, saveBtn, testBtn, 1f, 1.25f);
-            card.addView(btns);
+            card.addView(UiKit.makeResponsivePair(this, saveBtn, testBtn, 1f, 1.25f));
 
-            card.addView(UiKit.sectionLabel(this, "Enable Supabase Services"));
-            addCheck(card, "Authentication", b.supabaseAuth, checked -> { b.supabaseAuth = checked; save(); });
-            addCheck(card, "Postgres Database", b.supabaseDatabase, checked -> { b.supabaseDatabase = checked; save(); });
-            addCheck(card, "Storage", b.supabaseStorage, checked -> { b.supabaseStorage = checked; save(); });
+            card.addView(UiKit.sectionLabel(this, "Enable Supabase Services (Auto-Wired)"));
+            addServiceCheck(card, "🔐", "Authentication", "GoTrue sign in, sign up & recovery", b.supabaseAuth,
+                    checked -> { b.supabaseAuth = checked; saveAndSync(); renderAutoSummary(); });
+            addServiceCheck(card, "🗄", "Postgres Database", "PostgREST select / insert / delete", b.supabaseDatabase,
+                    checked -> { b.supabaseDatabase = checked; saveAndSync(); renderAutoSummary(); });
+            addServiceCheck(card, "☁", "Storage", "Public storage bucket URL helper", b.supabaseStorage,
+                    checked -> { b.supabaseStorage = checked; saveAndSync(); renderAutoSummary(); });
             configArea.addView(card);
         } else if (ZxBackendSpec.TYPE_REST.equals(b.type)) {
             LinearLayout card = UiKit.makeCard(this, false);
-            card.addView(UiKit.label(this, "REST API Configuration", 16f, Color.WHITE, true));
+            card.addView(makeHeaderRow("🌐", UiKit.CYAN,
+                    "REST API Configuration", "Auto-generates ZxApiHelper GET/POST/PUT/DELETE"));
             EditText urlEt = UiKit.makeInput(this, "https://api.example.com/v1", b.restBaseUrl, InputType.TYPE_TEXT_VARIATION_URI);
             EditText hdrEt = UiKit.makeInput(this, "Auth Header Name (e.g. Authorization)", b.restAuthHeaderName, 0);
+            card.addView(UiKit.sectionLabel(this, "Base URL"));
             card.addView(urlEt);
+            card.addView(UiKit.sectionLabel(this, "Auth Header Name"));
             card.addView(hdrEt);
             card.addView(UiKit.primaryButton(this, "Save REST API Config", v -> {
                 b.restBaseUrl = urlEt.getText().toString().trim();
                 b.restAuthHeaderName = hdrEt.getText().toString().trim();
                 b.restVerified = b.restBaseUrl.startsWith("https://");
-                save();
-                showStatus(b.restVerified ? "✓ HTTPS REST API endpoint saved." : "Warning: Prefer https:// for production apps.", b.restVerified);
+                saveAndSync();
+                renderAutoSummary();
+                showStatus(b.restVerified ? "✓ HTTPS REST API endpoint saved & helper wired."
+                        : "Warning: Prefer https:// for production apps.", b.restVerified);
             }));
             configArea.addView(card);
         } else if (ZxBackendSpec.TYPE_OTHER.equals(b.type)) {
             LinearLayout card = UiKit.makeCard(this, false);
-            card.addView(UiKit.label(this, "Other Supported Service", 16f, Color.WHITE, true));
+            card.addView(makeHeaderRow("🧩", UiKit.PURPLE,
+                    "Other Supported Service", "Appwrite, PocketBase or custom endpoint"));
             EditText nameEt = UiKit.makeInput(this, "Service name (e.g. Appwrite / PocketBase)", b.otherServiceName, 0);
             EditText urlEt = UiKit.makeInput(this, "Endpoint URL", b.otherEndpointUrl, InputType.TYPE_TEXT_VARIATION_URI);
+            card.addView(UiKit.sectionLabel(this, "Service Name"));
             card.addView(nameEt);
+            card.addView(UiKit.sectionLabel(this, "Endpoint URL"));
             card.addView(urlEt);
             card.addView(UiKit.primaryButton(this, "Save Service", v -> {
                 b.otherServiceName = nameEt.getText().toString().trim();
                 b.otherEndpointUrl = urlEt.getText().toString().trim();
-                save();
-                showStatus("✓ Saved custom service config.", true);
+                saveAndSync();
+                renderAutoSummary();
+                showStatus("✓ Saved custom service & helper class.", true);
             }));
             configArea.addView(card);
         }
+    }
+
+    private void renderAutoSummary() {
+        autoSummaryArea.removeAllViews();
+        BackendCodeGenerator.BackendSummary summary = BackendCodeGenerator.describe(project);
+
+        LinearLayout card = UiKit.makeCard(this, true);
+        card.addView(makeHeaderRow("⚙", UiKit.NEON,
+                "Auto-Setup Summary ✓", summary.summaryLine));
+
+        addSummaryLine(card, "Java Helpers", joinList(summary.helperFiles));
+        addSummaryLine(card, "Permissions", joinList(summary.autoPermissions));
+        if (!summary.autoComponents.isEmpty()) {
+            addSummaryLine(card, "Components", joinList(summary.autoComponents));
+        }
+        if (!summary.autoGradleDeps.isEmpty()) {
+            addSummaryLine(card, "Gradle Deps", summary.autoGradleDeps.size() + " package(s) auto-added");
+        }
+
+        TextView genBtn = UiKit.primaryButton(this, "⚡ Auto-Generate Code & Open Editor", v -> autoGenerateAndOpenCode());
+        LinearLayout.LayoutParams glp = (LinearLayout.LayoutParams) genBtn.getLayoutParams();
+        glp.topMargin = ColorUtil.dp(this, 10);
+        card.addView(genBtn);
+        autoSummaryArea.addView(card);
+    }
+
+    private void autoGenerateAndOpenCode() {
+        saveAndSync();
+        showStatus("Generating helper classes, components & manifest...", true);
+        new Thread(() -> {
+            try {
+                File outDir = new File(getFilesDir(), "builds/" + project.id + "/project_src");
+                ProjectCodeGenerator.generateProject(getApplicationContext(), project, outDir);
+                String focus = "ZxUiHelper";
+                if (ZxBackendSpec.TYPE_FIREBASE.equals(project.backend.type)) focus = "ZxFirebaseHelper";
+                else if (ZxBackendSpec.TYPE_SUPABASE.equals(project.backend.type)) focus = "ZxSupabaseHelper";
+                else if (ZxBackendSpec.TYPE_REST.equals(project.backend.type)) focus = "ZxApiHelper";
+                else if (ZxBackendSpec.TYPE_OTHER.equals(project.backend.type)) focus = "ZxServiceHelper";
+                final String focusCls = focus;
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "✓ Auto-generated " + focusCls + ".java & components!", Toast.LENGTH_SHORT).show();
+                    Intent i = new Intent(this, CodeViewerActivity.class);
+                    i.putExtra("project_id", project.id);
+                    i.putExtra("focus_class", focusCls);
+                    startActivity(i);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> showStatus("Auto-generate failed: " + e.getMessage(), false));
+            }
+        }).start();
+    }
+
+    private LinearLayout makeHeaderRow(String glyph, int color, String title, String subtitle) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(UiKit.iconBadge(this, glyph, color, 42));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(ColorUtil.dp(this, 10), 0, 0, 0);
+        col.addView(UiKit.label(this, title, 15.5f, Color.WHITE, true));
+        col.addView(UiKit.label(this, subtitle, 11.8f, UiKit.TEXT_SECONDARY, false));
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return row;
+    }
+
+    private void addSummaryLine(LinearLayout parent, String label, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, ColorUtil.dp(this, 6), 0, 0);
+        TextView k = UiKit.label(this, label + ": ", 12f, UiKit.TEXT_MUTED, true);
+        TextView v = UiKit.label(this, value, 12f, UiKit.NEON, false);
+        row.addView(k);
+        row.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        parent.addView(row);
+    }
+
+    private void addServiceCheck(LinearLayout parent, String glyph, String label, String sub, boolean initial, BoolConsumer cb) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int p = ColorUtil.dp(this, 8);
+        row.setPadding(p, p, p, p);
+        row.setBackground(ColorUtil.roundRect(Color.parseColor("#0B0F15"), ColorUtil.dp(this, 12), ColorUtil.dp(this, 1), UiKit.STROKE));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rlp.bottomMargin = ColorUtil.dp(this, 8);
+        row.setLayoutParams(rlp);
+
+        TextView icon = UiKit.label(this, glyph, 17f, Color.WHITE, true);
+        icon.setPadding(ColorUtil.dp(this, 4), 0, ColorUtil.dp(this, 10), 0);
+        row.addView(icon);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(UiKit.label(this, label, 13.5f, Color.WHITE, true));
+        col.addView(UiKit.label(this, sub, 11f, UiKit.TEXT_MUTED, false));
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        CheckBox ch = new CheckBox(this);
+        ch.setChecked(initial);
+        ch.setOnCheckedChangeListener((btn, checked) -> cb.accept(checked));
+        row.addView(ch);
+        row.setOnClickListener(v -> ch.setChecked(!ch.isChecked()));
+        parent.addView(row);
     }
 
     private void handleFirebaseJsonUri(Uri uri) {
@@ -236,23 +423,25 @@ public class BackendManagerActivity extends BaseZxActivity {
                 project.backend.firebaseJsonPath = ZxApplication.get().projects()
                         .importUriToProjectAssets(project.id, uri, "google-services.json", "CONFIG");
             }
-            save();
+            saveAndSync();
+            renderAutoSummary();
             showStatus(vr.message, vr.ok);
         } catch (Exception e) {
             showStatus("Error reading file: " + e.getMessage(), false);
         }
     }
 
-    private interface BoolConsumer { void accept(boolean b); }
-
-    private void addCheck(LinearLayout parent, String label, boolean initial, BoolConsumer cb) {
-        CheckBox ch = new CheckBox(this);
-        ch.setText(label);
-        ch.setTextColor(UiKit.TEXT_PRIMARY);
-        ch.setChecked(initial);
-        ch.setOnCheckedChangeListener((btn, checked) -> cb.accept(checked));
-        parent.addView(ch);
+    private String joinList(java.util.List<String> list) {
+        if (list == null || list.isEmpty()) return "None";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < list.size(); i++) {
+            if (i > 0) sb.append(" • ");
+            sb.append(list.get(i));
+        }
+        return sb.toString();
     }
+
+    private interface BoolConsumer { void accept(boolean b); }
 
     private void showStatus(String msg, boolean ok) {
         statusBanner.setVisibility(View.VISIBLE);
@@ -260,10 +449,12 @@ public class BackendManagerActivity extends BaseZxActivity {
         statusBanner.setTextColor(ok ? UiKit.NEON : UiKit.RED);
         statusBanner.setBackground(ColorUtil.roundRect(
                 ok ? Color.parseColor("#0D261A") : Color.parseColor("#2B1114"),
-                ColorUtil.dp(this, 10), ColorUtil.dp(this, 1), ok ? UiKit.NEON : UiKit.RED));
+                ColorUtil.dp(this, 12), ColorUtil.dp(this, 1), ok ? UiKit.NEON : UiKit.RED));
     }
 
-    private void save() {
+    private void saveAndSync() {
+        BackendCodeGenerator.ensurePermissionsAndComponents(project);
         ZxApplication.get().projects().saveProject(project);
+        ZxApplication.get().projects().syncSourceFolder(project);
     }
 }

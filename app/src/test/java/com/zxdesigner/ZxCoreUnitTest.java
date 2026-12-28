@@ -337,4 +337,185 @@ public class ZxCoreUnitTest {
         ecjCl.close();
         assertEquals("ECJ failed compiling all 40 widget types:\n" + err, Boolean.TRUE, ok);
     }
+
+    private void compileProjectWithEcj(File out, ZxProject p, String label) throws Throwable {
+        File ecjJar = new File("src/main/assets/toolchain/lib/ecj.jar");
+        File androidJar = new File("src/main/assets/toolchain/lib/android.jar");
+        File lambdaStubs = new File("src/main/assets/toolchain/lib/core-lambda-stubs.jar");
+        String pkg = ProjectCodeGenerator.sanitizePackage(p.packageName);
+        String pkgPath = pkg.replace('.', '/');
+
+        File rJava = new File(out, "app/src/main/java/" + pkgPath + "/R.java");
+        rJava.getParentFile().mkdirs();
+        StringBuilder rCode = new StringBuilder();
+        rCode.append("package ").append(pkg).append(";\npublic final class R {\n");
+        rCode.append("  public static final class id { public static final int zx_root = 1; public static final int zx_drawer_panel = 2; public static final int zx_drawer_scrim = 3; }\n");
+        rCode.append("  public static final class drawable { public static final int zx_icon_menu = 1; public static final int zx_icon_close = 2; public static final int zx_icon_search = 3; }\n");
+        rCode.append("  public static final class layout {\n");
+        for (ZxActivitySpec a : p.activities) {
+            String cn = ProjectCodeGenerator.sanitizeClassName(a.name);
+            String ln = "activity_" + cn.replaceAll("([a-z])([A-Z]+)", "$1_$2").toLowerCase();
+            rCode.append("    public static final int ").append(ln).append(" = 1;\n");
+        }
+        rCode.append("  }\n}\n");
+        Files.write(rJava.toPath(), rCode.toString().getBytes(StandardCharsets.UTF_8));
+
+        java.util.List<File> javaFiles = new java.util.ArrayList<>();
+        Files.walk(new File(out, "app/src/main/java").toPath())
+                .filter(fp -> fp.toString().endsWith(".java"))
+                .forEach(fp -> javaFiles.add(fp.toFile()));
+        File clsDir = new File(out, "cls");
+        clsDir.mkdirs();
+
+        java.util.List<String> args = new java.util.ArrayList<>();
+        args.add("-1.8");
+        args.add("-proc:none");
+        args.add("-nowarn");
+        args.add("-encoding");
+        args.add("UTF-8");
+        args.add("-bootclasspath");
+        args.add(androidJar.getAbsolutePath() + File.pathSeparator + lambdaStubs.getAbsolutePath());
+        args.add("-d");
+        args.add(clsDir.getAbsolutePath());
+        for (File jf : javaFiles) args.add(jf.getAbsolutePath());
+
+        java.net.URLClassLoader ecjCl = new java.net.URLClassLoader(new java.net.URL[]{ecjJar.toURI().toURL()});
+        Class<?> ecjMain = ecjCl.loadClass("org.eclipse.jdt.internal.compiler.batch.Main");
+        Class<?> progressCls = ecjCl.loadClass("org.eclipse.jdt.core.compiler.CompilationProgress");
+        java.io.StringWriter err = new java.io.StringWriter();
+        Object ok = ecjMain.getMethod("compile", String[].class, java.io.PrintWriter.class, java.io.PrintWriter.class, progressCls)
+                .invoke(null, args.toArray(new String[0]),
+                        new java.io.PrintWriter(new java.io.StringWriter(), true),
+                        new java.io.PrintWriter(err, true), null);
+        ecjCl.close();
+        assertEquals("ECJ failed compiling " + label + ":\n" + err, Boolean.TRUE, ok);
+    }
+
+    @Test
+    public void firebaseAutoBackendGeneratesHelpersPermissionsComponentsAndCompiles() throws Throwable {
+        ZxProject p = new ZxProject();
+        p.id = "801";
+        p.appName = "FB Auto App";
+        p.packageName = "com.zx.fbauto";
+        p.backend.type = com.zxdesigner.model.ZxBackendSpec.TYPE_FIREBASE;
+        p.backend.firebaseProjectId = "demo-proj-123";
+        p.backend.firebaseAuth = true;
+        p.backend.firebaseRealtimeDb = true;
+        p.backend.firebaseFirestore = true;
+        p.backend.firebasePush = true;
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+
+        File out = Files.createTempDirectory("zx_fb_auto").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+
+        assertTrue(new File(out, "app/src/main/java/com/zx/fbauto/ZxUiHelper.java").exists());
+        assertTrue(new File(out, "app/src/main/java/com/zx/fbauto/ZxFirebaseHelper.java").exists());
+        assertTrue(p.permissions.contains("android.permission.ACCESS_NETWORK_STATE"));
+        assertTrue(p.permissions.contains("android.permission.POST_NOTIFICATIONS"));
+        String gradle = new String(Files.readAllBytes(new File(out, "app/build.gradle").toPath()), StandardCharsets.UTF_8);
+        assertTrue(gradle.contains("com.google.firebase:firebase-auth"));
+        assertTrue(gradle.contains("com.google.firebase:firebase-database"));
+        String manifest = new String(Files.readAllBytes(new File(out, "app/src/main/AndroidManifest.xml").toPath()), StandardCharsets.UTF_8);
+        assertTrue(manifest.contains("POST_NOTIFICATIONS"));
+        compileProjectWithEcj(out, p, "Firebase auto-backend");
+    }
+
+    @Test
+    public void supabaseAutoBackendBlocksServiceRoleAndCompiles() throws Throwable {
+        ZxProject p = new ZxProject();
+        p.id = "802";
+        p.appName = "SB Auto App";
+        p.packageName = "com.zx.sbauto";
+        p.backend.type = com.zxdesigner.model.ZxBackendSpec.TYPE_SUPABASE;
+        p.backend.supabaseUrl = "https://demo.supabase.co";
+        p.backend.supabaseAnonKey = "service_role_NEVER_EMBED_THIS";
+        p.backend.supabaseAuth = true;
+        p.backend.supabaseDatabase = true;
+        p.backend.supabaseStorage = true;
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+
+        File out = Files.createTempDirectory("zx_sb_auto").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+
+        File sbFile = new File(out, "app/src/main/java/com/zx/sbauto/ZxSupabaseHelper.java");
+        assertTrue(sbFile.exists());
+        String sbCode = new String(Files.readAllBytes(sbFile.toPath()), StandardCharsets.UTF_8);
+        assertFalse("service_role key must NEVER be embedded", sbCode.contains("service_role_NEVER_EMBED_THIS"));
+        compileProjectWithEcj(out, p, "Supabase auto-backend");
+    }
+
+    @Test
+    public void restAutoBackendGeneratesApiHelperAndCompiles() throws Throwable {
+        ZxProject p = new ZxProject();
+        p.id = "803";
+        p.appName = "API Auto App";
+        p.packageName = "com.zx.apiauto";
+        p.backend.type = com.zxdesigner.model.ZxBackendSpec.TYPE_REST;
+        p.backend.restBaseUrl = "https://api.example.com/v1";
+        p.backend.restAuthHeaderName = "Authorization";
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+
+        File out = Files.createTempDirectory("zx_api_auto").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+
+        assertTrue(new File(out, "app/src/main/java/com/zx/apiauto/ZxApiHelper.java").exists());
+        compileProjectWithEcj(out, p, "REST API auto-backend");
+    }
+
+    @Test
+    public void allCuratedLogicBlocksCompileCleanlyWithEcj461() throws Throwable {
+        String blocksJson = new String(Files.readAllBytes(new File("src/main/assets/blocks.json").toPath()), StandardCharsets.UTF_8);
+        com.zxdesigner.logic.LogicBlockCatalog.BlocksFile bf = com.zxdesigner.logic.LogicBlockCatalog.loadFromJson(blocksJson);
+        assertTrue("Expected curated block catalog (30-60 blocks)", bf.blocks.size() >= 30 && bf.blocks.size() <= 60);
+
+        ZxProject p = new ZxProject();
+        p.id = "804";
+        p.appName = "All Curated Blocks";
+        p.packageName = "com.zx.allblocks";
+        p.backend.type = com.zxdesigner.model.ZxBackendSpec.TYPE_NONE;
+        p.activities = ActivityTemplates.createDefaultProjectActivities();
+        ZxActivitySpec home = p.activities.get(3);
+        home.isStartActivity = true;
+
+        ZxWidgetSpec btn = new ZxWidgetSpec("BUTTON", "BASIC", "Run All", 20, 20, 200, 48);
+        home.widgets.add(btn);
+
+        ZxEventLogic ev = new ZxEventLogic("onClick:" + btn.id, "onClick Run All");
+        for (com.zxdesigner.logic.LogicBlockCatalog.BlockSpec spec : bf.blocks) {
+            String p1 = "Sample";
+            String p2 = "Value";
+            if ("ADD_SOURCE_DIRECTLY".equals(spec.opcode)) {
+                p1 = "ZxUiHelper.toast(this, \"Raw Java OK\");";
+                p2 = "";
+            } else if ("VIBRATE".equals(spec.opcode) || "DELAY_MS".equals(spec.opcode)) {
+                p1 = "150";
+                p2 = "Done";
+            } else if ("SWITCH_ACTIVITY_DELAY".equals(spec.opcode)) {
+                p1 = "HomeActivity";
+                p2 = "1200";
+            } else if ("SET_PROGRESS".equals(spec.opcode)) {
+                p1 = "w0";
+                p2 = "75";
+            } else if ("SET_ALPHA".equals(spec.opcode)) {
+                p1 = "w0";
+                p2 = "0.8";
+            } else if ("SET_TEXT_COLOR".equals(spec.opcode) || "SET_BG_COLOR".equals(spec.opcode)) {
+                p1 = "w0";
+                p2 = "#00FF87";
+            } else if ("ANIMATE_FADE_IN".equals(spec.opcode)) {
+                p1 = "w0";
+                p2 = "400";
+            }
+            ev.blocks.add(new ZxLogicBlock(spec.opcode, spec.category, spec.color, p1, p2));
+        }
+        home.eventLogic.add(ev);
+
+        File out = Files.createTempDirectory("zx_allblocks_test").toFile();
+        ProjectCodeGenerator.generateProject(null, p, out);
+
+        // Even with backend=NONE, FB_* & SB_* blocks must auto-generate their helper classes!
+        assertTrue(new File(out, "app/src/main/java/com/zx/allblocks/ZxFirebaseHelper.java").exists());
+        assertTrue(new File(out, "app/src/main/java/com/zx/allblocks/ZxSupabaseHelper.java").exists());
+        compileProjectWithEcj(out, p, "all " + bf.blocks.size() + " curated logic blocks");
+    }
 }

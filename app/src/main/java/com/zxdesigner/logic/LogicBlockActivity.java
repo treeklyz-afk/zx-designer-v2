@@ -157,7 +157,7 @@ public class LogicBlockActivity extends BaseZxActivity {
         topCard.addView(UiKit.label(this, "Event: " + currentEvent.displayName, 14f, Color.WHITE, true));
         topCard.addView(UiKit.label(this, currentEvent.blocks.size() + " blocks • executes top to bottom in real time", 11.5f, UiKit.TEXT_SECONDARY, false));
         LinearLayout btns = UiKit.makeResponsivePair(this,
-                UiKit.primaryButton(this, "+ Add Block (118)", v -> showBlockPickerDialog()),
+                UiKit.primaryButton(this, "+ Add Block (" + LogicBlockCatalog.load(this).blocks.size() + ")", v -> showBlockPickerDialog()),
                 UiKit.secondaryButton(this, "Switch Event", v -> { activeTab = 1; updateTabs(); renderTab(); }),
                 1.3f, 0.9f);
         btns.setPadding(0, ColorUtil.dp(this, 8), 0, 0);
@@ -430,6 +430,14 @@ public class LogicBlockActivity extends BaseZxActivity {
         ll.setPadding(p, p, p, p);
 
         final EditText p1 = (spec.hint1 != null && !spec.hint1.isEmpty()) ? UiKit.makeInput(this, spec.hint1, block.param1, 0) : null;
+        if (p1 != null && "ADD_SOURCE_DIRECTLY".equals(block.opcode)) {
+            p1.setSingleLine(false);
+            p1.setMinLines(4);
+            p1.setMaxLines(10);
+            p1.setGravity(Gravity.TOP | Gravity.START);
+            p1.setTypeface(Typeface.MONOSPACE);
+            p1.setTextSize(Responsive.safeSp(this, 12f));
+        }
         final EditText p2 = (spec.hint2 != null && !spec.hint2.isEmpty()) ? UiKit.makeInput(this, spec.hint2, block.param2, 0) : null;
         if (p1 != null) { ll.addView(UiKit.label(this, spec.hint1, 12f, UiKit.TEXT_SECONDARY, true)); ll.addView(p1); }
         if (p2 != null) { ll.addView(UiKit.label(this, spec.hint2, 12f, UiKit.TEXT_SECONDARY, true)); ll.addView(p2); }

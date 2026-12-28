@@ -108,15 +108,56 @@ public class BlockRuntimeEngine {
                     Toast.makeText(activity, p1, Toast.LENGTH_LONG).show();
                     host.logConsole("  LongToast: " + p1, false);
                     break;
+                case "ADD_SOURCE_DIRECTLY":
+                    host.logConsole("  Java: " + (p1.isEmpty() ? "(empty)" : p1), false);
+                    Toast.makeText(activity, "Custom Java runs in built APK", Toast.LENGTH_SHORT).show();
+                    break;
                 case "SHOW_DIALOG":
                 case "SHOW_CONFIRM":
-                    new AlertDialog.Builder(activity)
-                            .setTitle(p1.isEmpty() ? "ZX Dialog" : p1)
-                            .setMessage(p2)
-                            .setPositiveButton("OK", null)
-                            .setNegativeButton("SHOW_CONFIRM".equals(b.opcode) ? "Cancel" : null, null)
-                            .show();
+                case "SHOW_CONFIRM_DIALOG": {
+                    boolean confirm = "SHOW_CONFIRM".equals(b.opcode) || "SHOW_CONFIRM_DIALOG".equals(b.opcode);
+                    showDarkNeonDialog(p1.isEmpty() ? "ZX Dialog" : p1, p2, confirm);
                     host.logConsole("  Dialog: " + p1, false);
+                    break;
+                }
+                case "CHECK_CONNECTION": {
+                    boolean online = isOnline();
+                    String msg = online ? (p1.isEmpty() ? "Internet Connected ✓" : p1)
+                            : (p2.isEmpty() ? "No Internet Connection" : p2);
+                    if (online) Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show();
+                    else showDarkNeonDialog("Offline", msg, false);
+                    host.logConsole("  Connection: " + (online ? "ONLINE" : "OFFLINE"), !online);
+                    break;
+                }
+                case "LOGIN_IN_LOGIC": {
+                    if (p1.isEmpty() || !p1.contains("@") || p2.length() < 6) {
+                        showDarkNeonDialog("Login Failed", "Enter valid email & 6+ char password.", false);
+                        host.logConsole("  Login validation failed", true);
+                    } else {
+                        String backend = project.backend != null ? project.backend.displayLabel() : "Local";
+                        showDarkNeonDialog("Login Success", "Signed in via " + backend + " (" + p1 + ")", false);
+                        host.logConsole("  Login OK via " + backend + ": " + p1, false);
+                    }
+                    break;
+                }
+                case "SIGN_UP_LOGIC": {
+                    if (p1.isEmpty() || !p1.contains("@") || p2.length() < 6) {
+                        showDarkNeonDialog("Sign Up Failed", "Enter valid email & 6+ char password.", false);
+                        host.logConsole("  SignUp validation failed", true);
+                    } else {
+                        String backend = project.backend != null ? project.backend.displayLabel() : "Local";
+                        showDarkNeonDialog("Account Created", "Registered via " + backend + " (" + p1 + ")", false);
+                        host.logConsole("  SignUp OK via " + backend + ": " + p1, false);
+                    }
+                    break;
+                }
+                case "RESET_PASSWORD_LOGIC":
+                    showDarkNeonDialog("Reset Password", "Reset link ready for " + p1, false);
+                    host.logConsole("  ResetPassword → " + p1, false);
+                    break;
+                case "LOGOUT_LOGIC":
+                    Toast.makeText(activity, p1.isEmpty() ? "Logged out" : p1, Toast.LENGTH_SHORT).show();
+                    host.logConsole("  Logged out", false);
                     break;
                 case "COPY_CLIPBOARD": {
                     ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -138,9 +179,22 @@ public class BlockRuntimeEngine {
                     Toast.makeText(activity, di, Toast.LENGTH_SHORT).show();
                     host.logConsole("  Device: " + di, false);
                     break;
+                case "SWITCH_ACTIVITY":
                 case "OPEN_SCREEN":
-                    host.logConsole("  OpenScreen → " + p1, false);
+                    host.logConsole("  SwitchActivity → " + p1, false);
                     host.navigateToActivity(p1);
+                    break;
+                case "SWITCH_ACTIVITY_DELAY": {
+                    long delay = (long) Math.max(0, parseDouble(p2, 1500));
+                    host.logConsole("  SwitchActivity(" + delay + "ms) → " + p1, false);
+                    handler.postDelayed(() -> {
+                        if (!activity.isFinishing()) host.navigateToActivity(p1);
+                    }, delay);
+                    break;
+                }
+                case "FINISH_AFFINITY":
+                    host.logConsole("  finishAffinity() — closes app in APK", false);
+                    host.goBack();
                     break;
                 case "GO_BACK":
                     host.logConsole("  GoBack (finish)", false);
@@ -359,6 +413,85 @@ public class BlockRuntimeEngine {
 
     private double parseDouble(String s, double fb) {
         try { return Double.parseDouble(s.trim()); } catch (Exception e) { return fb; }
+    }
+
+    private void showDarkNeonDialog(String title, String message, boolean confirm) {
+        if (activity == null || activity.isFinishing()) return;
+        final android.app.Dialog d = new android.app.Dialog(activity);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        android.widget.LinearLayout card = new android.widget.LinearLayout(activity);
+        card.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = ColorUtil.dp(activity, 20);
+        card.setPadding(pad, pad, pad, pad);
+        card.setBackground(ColorUtil.roundRect(Color.parseColor("#111720"),
+                ColorUtil.dp(activity, 20), ColorUtil.dp(activity, 1), Color.parseColor("#00FF87")));
+
+        TextView tvTitle = new TextView(activity);
+        tvTitle.setText("●  " + title);
+        tvTitle.setTextColor(Color.WHITE);
+        tvTitle.setTextSize(17f);
+        tvTitle.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        card.addView(tvTitle);
+
+        TextView tvMsg = new TextView(activity);
+        tvMsg.setText(message == null ? "" : message);
+        tvMsg.setTextColor(Color.parseColor("#B6C2D2"));
+        tvMsg.setTextSize(14f);
+        tvMsg.setPadding(0, ColorUtil.dp(activity, 10), 0, ColorUtil.dp(activity, 18));
+        card.addView(tvMsg);
+
+        android.widget.LinearLayout row = new android.widget.LinearLayout(activity);
+        row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.END);
+        if (confirm) {
+            TextView cancel = new TextView(activity);
+            cancel.setText("Cancel");
+            cancel.setTextColor(Color.parseColor("#B6C2D2"));
+            cancel.setTextSize(13.5f);
+            cancel.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            cancel.setPadding(ColorUtil.dp(activity, 16), ColorUtil.dp(activity, 10), ColorUtil.dp(activity, 16), ColorUtil.dp(activity, 10));
+            cancel.setBackground(ColorUtil.roundRect(Color.parseColor("#1B2330"),
+                    ColorUtil.dp(activity, 12), ColorUtil.dp(activity, 1), Color.parseColor("#303C4E")));
+            cancel.setOnClickListener(v -> { d.dismiss(); host.logConsole("  Dialog: Cancel clicked", false); });
+            android.widget.LinearLayout.LayoutParams clp = new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.rightMargin = ColorUtil.dp(activity, 10);
+            row.addView(cancel, clp);
+        }
+        TextView ok = new TextView(activity);
+        ok.setText(confirm ? "Confirm" : "OK");
+        ok.setTextColor(Color.parseColor("#03150C"));
+        ok.setTextSize(13.5f);
+        ok.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        ok.setPadding(ColorUtil.dp(activity, 20), ColorUtil.dp(activity, 10), ColorUtil.dp(activity, 20), ColorUtil.dp(activity, 10));
+        ok.setBackground(ColorUtil.roundRect(Color.parseColor("#00FF87"), ColorUtil.dp(activity, 12), 0, 0));
+        ok.setOnClickListener(v -> {
+            d.dismiss();
+            if (confirm) Toast.makeText(activity, "Confirmed!", Toast.LENGTH_SHORT).show();
+            host.logConsole("  Dialog: OK clicked", false);
+        });
+        row.addView(ok);
+        card.addView(row);
+
+        d.setContentView(card);
+        if (d.getWindow() != null) {
+            d.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            int w = Math.min(activity.getResources().getDisplayMetrics().widthPixels - ColorUtil.dp(activity, 40), ColorUtil.dp(activity, 360));
+            d.getWindow().setLayout(w, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        d.show();
+    }
+
+    private boolean isOnline() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                    activity.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+            return ni != null && ni.isConnected();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public void cleanup() {

@@ -10,10 +10,13 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * Loads all 118+ Sketchware-style color-coded logic blocks dynamically from assets/blocks.json.
- * Provides category filtering, search, and live Java snippet emission.
+ * Loads the curated, zero-stub logic blocks catalog from assets/blocks.json.
+ * Supports raw Java injection ({raw1}) for ADD_SOURCE_DIRECTLY and safe numeric
+ * placeholders ({num1:def}, {num2:def}, {flt2:def}) so generated code always compiles.
  */
 public final class LogicBlockCatalog {
     public static class CategorySpec {
@@ -38,6 +41,7 @@ public final class LogicBlockCatalog {
         public List<BlockSpec> blocks = new ArrayList<>();
     }
 
+    private static final Pattern NUM_TOKEN = Pattern.compile("\\{(num|flt)([12]):([^}]+)\\}");
     private static BlocksFile cached;
 
     private LogicBlockCatalog() {}
@@ -54,19 +58,25 @@ public final class LogicBlockCatalog {
             cached = new BlocksFile();
             BlockSpec fallback = new BlockSpec();
             fallback.opcode = "SHOW_TOAST";
-            fallback.category = "Component";
-            fallback.color = "#2CA5E2";
+            fallback.category = "Core";
+            fallback.color = "#00FF87";
             fallback.title = "Show Toast";
             fallback.hint1 = "Message";
             fallback.hint2 = "";
-            fallback.javaTemplate = "Toast.makeText(this, \"{p1}\", Toast.LENGTH_SHORT).show();";
+            fallback.javaTemplate = "ZxUiHelper.toast(this, \"{p1}\");";
             cached.blocks.add(fallback);
         }
         return cached;
     }
 
+    /** Loads blocks JSON directly (used by JUnit tests without Android Context). */
+    public static synchronized BlocksFile loadFromJson(String json) {
+        cached = new Gson().fromJson(json, BlocksFile.class);
+        return cached;
+    }
+
     public static List<BlockSpec> all() {
-        return cached != null ? cached.blocks : new ArrayList<>();
+        return cached != null && cached.blocks != null ? cached.blocks : new ArrayList<>();
     }
 
     public static List<BlockSpec> search(Context ctx, String query, String category) {
@@ -92,31 +102,80 @@ public final class LogicBlockCatalog {
         for (BlockSpec b : all()) {
             if (b.opcode.equals(opcode)) return b;
         }
-        return all().isEmpty() ? null : all().get(0);
+        return null;
     }
 
     public static String toJavaSnippet(ZxLogicBlock b) {
         if (b == null || !b.enabled) return "";
-        String p1 = esc(b.param1);
-        String p2 = esc(b.param2);
+        String raw1 = b.param1 == null ? "" : b.param1.trim();
+        String raw2 = b.param2 == null ? "" : b.param2.trim();
+        if ("ADD_SOURCE_DIRECTLY".equals(b.opcode)) {
+            return raw1.isEmpty() ? "// Add custom Java code here" : raw1;
+        }
+        String p1 = esc(raw1);
+        String p2 = esc(raw2);
         BlockSpec spec = find(b.opcode);
         if (spec != null && spec.javaTemplate != null && !spec.javaTemplate.isEmpty()) {
-            return spec.javaTemplate.replace("{p1}", p1).replace("{p2}", p2);
+            String out = spec.javaTemplate
+                    .replace("{raw1}", raw1)
+                    .replace("{p1}", p1)
+                    .replace("{p2}", p2);
+            out = resolveNumericTokens(out, raw1, raw2);
+            return out;
         }
         switch (b.opcode) {
             case "SHOW_TOAST":
-                return "Toast.makeText(this, \"" + p1 + "\", Toast.LENGTH_SHORT).show();";
+                return "ZxUiHelper.toast(this, \"" + p1 + "\");";
+            case "SWITCH_ACTIVITY":
             case "OPEN_SCREEN":
-            case "OPEN_SCREEN_EXTRA": {
-                String cls = b.param1.replaceAll("[^a-zA-Z0-9_]", "");
-                if (!cls.isEmpty() && Character.isDigit(cls.charAt(0))) cls = "Screen" + cls;
-                if (!cls.isEmpty()) cls = Character.toUpperCase(cls.charAt(0)) + cls.substring(1);
-                return cls.isEmpty() ? "// Set target screen" : "startActivity(new Intent(this, " + cls + ".class));";
-            }
+            case "OPEN_SCREEN_EXTRA":
+                return "ZxUiHelper.switchActivity(this, \"" + p1 + "\");";
+            case "SWITCH_ACTIVITY_DELAY":
+                return "ZxUiHelper.switchActivityWithDelay(this, \"" + p1 + "\", " + safeLong(raw2, 1500L) + "L);";
+            case "FINISH_AFFINITY":
+                return "ZxUiHelper.finishAll(this);";
             case "GO_BACK":
                 return "finish();";
             default:
                 return "// " + b.summary();
+        }
+    }
+
+    private static String resolveNumericTokens(String tpl, String raw1, String raw2) {
+        Matcher m = NUM_TOKEN.matcher(tpl);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String kind = m.group(1);
+            String which = m.group(2);
+            String def = m.group(3);
+            String src = "1".equals(which) ? raw1 : raw2;
+            String val;
+            if ("flt".equals(kind)) {
+                val = String.valueOf(safeDouble(src, safeDouble(def, 1.0)));
+            } else {
+                val = String.valueOf(safeLong(src, safeLong(def, 0L)));
+            }
+            m.appendReplacement(sb, Matcher.quoteReplacement(val));
+        }
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
+    private static long safeLong(String s, long fb) {
+        try {
+            if (s == null || s.trim().isEmpty()) return fb;
+            return Long.parseLong(s.trim().replaceAll("[^0-9\\-]", ""));
+        } catch (Exception e) {
+            return fb;
+        }
+    }
+
+    private static double safeDouble(String s, double fb) {
+        try {
+            if (s == null || s.trim().isEmpty()) return fb;
+            return Double.parseDouble(s.trim());
+        } catch (Exception e) {
+            return fb;
         }
     }
 
