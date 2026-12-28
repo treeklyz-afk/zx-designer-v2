@@ -16,6 +16,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.zip.CRC32;
@@ -136,17 +137,20 @@ public final class LocalApkCompiler {
                 "--auto-add-overlay",
                 compiledResZip.getAbsolutePath());
 
-        // 3. Build classpath: bundled deps (jar + aar classes) + project libs/*.jar|*.aar
-        //    skipOptionalDepsClasspath=true (Auto-Fixer minimal retry) keeps only project libs,
-        //    which makes ECJ/D8 faster and avoids optional-dep conflicts.
+        // 3. Build classpath: bundled deps (jar + aar classes) + project lib(s)/*.jar|*.aar
+        //    Sketchware-style: every generated project carries its own lib/ folder with
+        //    copies of the deps it needs (see ProjectCodeGenerator.copyBundledDepsToLib).
+        //    Both lib/ and libs/ are honoured. skipOptionalDepsClasspath=true (Auto-Fixer
+        //    minimal retry) skips only the TOOLCHAIN deps/ folder — project lib/ deps are
+        //    always included, so the retry still resolves Material/Firebase/etc. classes.
         cb.onLog("Preparing dependency classpath (bundled + project libs)...", false, false);
         List<File> cpJars = new ArrayList<>();
         if (!skipOptionalDepsClasspath) {
             collectBundledDeps(ctx, depsDir, cpJars);
         }
-        File projectLibsDir = new File(projectRoot, "libs");
-        collectProjectLibs(ctx, projectLibsDir, cpJars);
-        cb.onLog("Classpath libraries: " + cpJars.size() + " (incl. Material3/Firebase AAR classes)", false, false);
+        collectProjectLibs(ctx, new File(projectRoot, "lib"), cpJars);
+        collectProjectLibs(ctx, new File(projectRoot, "libs"), cpJars);
+        cb.onLog("Classpath libraries: " + cpJars.size() + " (project lib/ + bundled deps, incl. Material3/Firebase AAR classes)", false, false);
 
         // 4. Kotlin compilation (only if the generated project contains .kt sources)
         List<File> ktFiles = new ArrayList<>();
@@ -200,7 +204,7 @@ public final class LocalApkCompiler {
         try {
             Class<?> ecjMain = ecjLoader.loadClass("org.eclipse.jdt.internal.compiler.batch.Main");
             Class<?> progressCls = ecjLoader.loadClass("org.eclipse.jdt.core.compiler.CompilationProgress");
-            Method compileMethod = ecjMain.getMethod("compile", String[].class, PrintWriter.class, PrintWriter.class, progressCls);
+            Method compileMethod = findMethod(ecjMain, "compile", String[].class, PrintWriter.class, PrintWriter.class, progressCls);
             Object result = compileMethod.invoke(null, ecjArgs.toArray(new String[0]),
                     new PrintWriter(ecjOut, true), new PrintWriter(ecjErr, true), null);
             ok = Boolean.TRUE.equals(result);
@@ -298,10 +302,14 @@ public final class LocalApkCompiler {
      * IMPORTANT: D8.main() calls System.exit() on both success and failure,
      * which would kill the ZX Designer app process itself. D8Command + D8.run()
      * throws CompilationFailedException instead — safe to call in-process.
-     * Signatures verified against the bundled d8.jar (API 34):
-     *   D8Command.builder(), Builder.setMinApiLevel(int),
-     *   Builder.setOutput(Path, OutputMode), addLibraryFiles/addProgramFiles/
-     *   addClasspathFiles(Collection), build(), D8.run(D8Command).
+     * Verified against the bundled d8.jar (R8 8.2.2, API 34) via javap + dexdump:
+     *   D8Command.builder() declares setMinApiLevel/setOutput (inherited from
+     *   BaseCompilerCommand$Builder) and addLibraryFiles/addProgramFiles
+     *   (inherited from BaseCommand$Builder). On-device, Class.getMethod() on
+     *   D8Command$Builder does NOT reliably resolve those inherited public
+     *   methods from a re-dexed jar (NoSuchMethodException seen in user logs),
+     *   so every call goes through findMethod(), which walks the superclass
+     *   chain explicitly and falls back to the varargs overloads.
      * Dependency jars go in as PROGRAM files so their classes are merged into
      * classes.dex (D8 strips classpath-only inputs).
      */
@@ -313,25 +321,28 @@ public final class LocalApkCompiler {
         Class<?> d8Cls = cl.loadClass("com.android.tools.r8.D8");
         Class<?> compilationFailedCls = cl.loadClass("com.android.tools.r8.CompilationFailedException");
 
-        Object builder = d8CommandCls.getMethod("builder").invoke(null);
-        builder = builderCls.getMethod("setMinApiLevel", int.class).invoke(builder, 24);
+        Object builder = findMethod(d8CommandCls, "builder").invoke(null);
+        builder = invokeBuilder(builder, findMethod(builderCls, "setMinApiLevel", int.class), 24);
 
         Class<?> outputModeCls = cl.loadClass("com.android.tools.r8.OutputMode");
         @SuppressWarnings({"unchecked", "rawtypes"})
         Object dexIndexed = Enum.valueOf((Class<Enum>) outputModeCls, "DexIndexed");
-        builder = builderCls.getMethod("setOutput", Path.class, outputModeCls).invoke(builder, dexDir.toPath(), dexIndexed);
+        builder = invokeBuilder(builder, findMethod(builderCls, "setOutput", Path.class, outputModeCls),
+                dexDir.toPath(), dexIndexed);
 
-        builder = builderCls.getMethod("addLibraryFiles", Iterable.class)
-                .invoke(builder, Collections.singletonList(androidJar.toPath()));
+        // android.jar is the LIBRARY (referenced, not merged). addLibraryFiles lives
+        // on BaseCommand$Builder in R8 8.2.2 — findMethod walks the hierarchy.
+        builder = invokeFiles(builder, builderCls, "addLibraryFiles",
+                Collections.singletonList(androidJar.toPath()));
 
         // Program files: the project's own .class files + dependency jars (merged into dex)
         List<Path> programPaths = new ArrayList<>();
         for (File cf : classFiles) programPaths.add(cf.toPath());
         for (File j : cpJars) programPaths.add(j.toPath());
-        builder = builderCls.getMethod("addProgramFiles", Iterable.class).invoke(builder, programPaths);
+        builder = invokeFiles(builder, builderCls, "addProgramFiles", programPaths);
 
-        Object command = builderCls.getMethod("build").invoke(builder);
-        Method run = d8Cls.getMethod("run", d8CommandCls);
+        Object command = invokeBuilder(builder, findMethod(builderCls, "build"));
+        Method run = findMethod(d8Cls, "run", d8CommandCls);
         try {
             run.invoke(null, command);
         } catch (InvocationTargetException ite) {
@@ -342,6 +353,71 @@ public final class LocalApkCompiler {
             throw cause;
         }
         cb.onLog("✓ D8 dexing succeeded (programmatic API, no System.exit)", false, false);
+    }
+
+    /**
+     * Finds a method by walking the full superclass chain (and interfaces).
+     * CRITICAL on-device fix: Class.getMethod() on D8Command$Builder failed to
+     * resolve addLibraryFiles(Collection) inherited from BaseCommand$Builder
+     * when the class was loaded from the re-dexed d8-dex.jar. Walking the
+     * hierarchy with getDeclaredMethod makes the lookup deterministic.
+     */
+    private static Method findMethod(Class<?> cls, String name, Class<?>... paramTypes) throws NoSuchMethodException {
+        // 1) Fast path: normal public lookup (works on desktop JVM / well-formed jars)
+        try {
+            Method m = cls.getMethod(name, paramTypes);
+            m.setAccessible(true);
+            return m;
+        } catch (NoSuchMethodException ignored) {
+            // fall through to hierarchy walk
+        }
+        // 2) Walk superclass chain with getDeclaredMethod
+        for (Class<?> c = cls; c != null; c = c.getSuperclass()) {
+            try {
+                Method m = c.getDeclaredMethod(name, paramTypes);
+                m.setAccessible(true);
+                return m;
+            } catch (NoSuchMethodException ignored) {
+                // keep walking
+            }
+        }
+        // 3) Interfaces (in case a future R8 moves Builder methods to an interface)
+        for (Class<?> c = cls; c != null; c = c.getSuperclass()) {
+            for (Class<?> iface : c.getInterfaces()) {
+                try {
+                    Method m = iface.getMethod(name, paramTypes);
+                    m.setAccessible(true);
+                    return m;
+                } catch (NoSuchMethodException ignored) {
+                    // keep searching
+                }
+            }
+        }
+        throw new NoSuchMethodException(cls.getName() + "." + name + Arrays.toString(paramTypes)
+                + " (searched full hierarchy)");
+    }
+
+    /** Invokes a builder method; some R8 versions return the builder, some void — both handled. */
+    private static Object invokeBuilder(Object builder, Method m, Object... args) throws Throwable {
+        try {
+            Object r = m.invoke(builder, args);
+            return r != null ? r : builder;
+        } catch (InvocationTargetException ite) {
+            throw ite.getCause() != null ? ite.getCause() : ite;
+        }
+    }
+
+    /**
+     * Calls addLibraryFiles/addProgramFiles/addClasspathFiles with a Collection<Path>.
+     * Falls back to the varargs (Path...) overload when the Collection overload is absent.
+     */
+    private static Object invokeFiles(Object builder, Class<?> builderCls, String name, List<Path> files) throws Throwable {
+        try {
+            return invokeBuilder(builder, findMethod(builderCls, name, java.util.Collection.class), files);
+        } catch (NoSuchMethodException e) {
+            Method varargs = findMethod(builderCls, name, Path[].class);
+            return invokeBuilder(builder, varargs, new Object[]{files.toArray(new Path[0])});
+        }
     }
 
     /** Compiles .kt sources with the bundled Kotlin compiler dex (K2JVMCompiler.mainCLI via reflection, guarded). */

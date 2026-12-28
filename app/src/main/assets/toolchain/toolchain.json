@@ -1,9 +1,9 @@
 {
-  "bundleVersion": "2.4.0",
+  "bundleVersion": "2.6.2",
   "compileSdk": 34,
   "minSdk": 24,
   "targetSdk": 34,
-  "notes": "v2.4.0 merged: x86_64 emulator support (jniLibs/x86_64 aapt2+zipalign), D8 programmatic API (no System.exit), AAR classpath extraction, Kotlin .kt on-device compile support, 118 real logic block templates, 36 widget types, ECJ 4.6.1 InvocationTargetException fix (bundled .rsc/.properties + isolated ClassLoader + unwrap), BuildAutoFixer, 10 curated templates, Launch Storage Permission, Bold M3 UI. Generated projects target API 34 (bundled android.jar); ZX Designer app itself targets API 35. Android 14+ DCL fixed (read-only dex jars). Pre-bundled offline deps: OkHttp, Okio, Gson, Kotlin stdlib, Annotation, Firebase Auth/RTDB, Material 3.",
+  "notes": "v2.6.2: rebuilt d8-dex.jar (SDK d8, verified hierarchy), added full AndroidX+Firebase dep set in deps/ (copied into every generated project lib/), fixed D8 reflection to Collection signature + hierarchy walk.",
   "tools": [
     {
       "path": "toolchain/lib/android.jar",
@@ -65,8 +65,8 @@
       "version": "34.0.0",
       "abi": "android-art",
       "role": "d8-dex",
-      "sizeBytes": 2934280,
-      "sha256": "216592cf958a85ff3d7b6ed2cfdb479986604da1270c98ac9d1f48c25ac47307"
+      "sizeBytes": 2964324,
+      "sha256": "5c1930e119fb7c66547203079d8725801410bc9c8f09f40ea09c58f389e35c91"
     },
     {
       "path": "toolchain/bin/arm64-v8a/aapt2",
@@ -114,76 +114,265 @@
       "sha256": "2942f62ca6c514aa645a145580872218eac71e859a7b39f38051fc69b99032d8"
     },
     {
-      "path": "toolchain/deps/okhttp-4.12.0.jar",
-      "name": "OkHttp HTTP Client",
-      "version": "4.12.0",
-      "abi": "any-jvm",
-      "role": "dep",
-      "sizeBytes": 789531,
-      "sha256": "b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0"
+      "path": "toolchain/deps/activity-1.8.0.aar",
+      "name": "AndroidX Activity",
+      "version": "1.8.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 169615,
+      "sha256": "d3a676709dea04f2a8506e2ae85052fff763db526ac7f16b04de50fdd05b0720"
     },
     {
-      "path": "toolchain/deps/okio-jvm-3.6.0.jar",
-      "name": "Okio I/O Library",
-      "version": "3.6.0",
-      "abi": "any-jvm",
-      "role": "dep",
-      "sizeBytes": 359580,
-      "sha256": "67543f0736fc422ae927ed0e504b98bc5e269fda0d3500579337cb713da28412"
+      "path": "toolchain/deps/annotation-jvm-1.8.0.jar",
+      "name": "annotation-jvm-1.8.0.jar",
+      "version": "",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 56126,
+      "sha256": "9aab326d9492800991854360ac248f493ce7f7c3183519309b78ace9e240f6f6"
+    },
+    {
+      "path": "toolchain/deps/appcompat-1.7.0.aar",
+      "name": "AndroidX AppCompat",
+      "version": "1.7.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 1148962,
+      "sha256": "67189713b30a3fab6971713cc5fab1cb7f022bcf648a257563715c91d719d584"
+    },
+    {
+      "path": "toolchain/deps/appcompat-resources-1.7.0.aar",
+      "name": "AndroidX AppCompat Resources",
+      "version": "1.7.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 63996,
+      "sha256": "55b6778602680f3c288ce350a2c2d3dd158d97dbffc63476275826655582c388"
+    },
+    {
+      "path": "toolchain/deps/cardview-1.0.0.aar",
+      "name": "AndroidX CardView",
+      "version": "1.0.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 22527,
+      "sha256": "1193c04c22a3d6b5946dae9f4e8c59d6adde6a71b6bd5d87fb99d82dda1afec7"
+    },
+    {
+      "path": "toolchain/deps/constraintlayout-2.1.4.aar",
+      "name": "AndroidX ConstraintLayout",
+      "version": "2.1.4",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 476596,
+      "sha256": "0df714c0b51e54710ebf746eb469d333176bbb3cb29f80775dc3ca4eb3162512"
+    },
+    {
+      "path": "toolchain/deps/coordinatorlayout-1.2.0.aar",
+      "name": "AndroidX CoordinatorLayout",
+      "version": "1.2.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 43965,
+      "sha256": "779408b1aa330cd4a7adf1b2e85fd289c30e7edd2e8e42847b7d06589af715fa"
+    },
+    {
+      "path": "toolchain/deps/core-1.13.0.aar",
+      "name": "AndroidX Core",
+      "version": "1.13.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 1270405,
+      "sha256": "1b96c8eb10c4b40283fdd6e9aa74ffff05fae4f15d54f61ba69d517fcd144695"
+    },
+    {
+      "path": "toolchain/deps/customview-1.1.0.aar",
+      "name": "AndroidX CustomView",
+      "version": "1.1.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 33346,
+      "sha256": "01f76ab043770a97b054046f9815717b82ce0355c02967d16c61981359dc189a"
+    },
+    {
+      "path": "toolchain/deps/drawerlayout-1.1.1.aar",
+      "name": "AndroidX DrawerLayout",
+      "version": "1.1.1",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 34591,
+      "sha256": "2c5f0dca378eb78ca2c4403f9889c77daa3059302260f26a07fe9f63c08926fe"
+    },
+    {
+      "path": "toolchain/deps/firebase-appcheck-interop-17.1.0.aar",
+      "name": "Firebase AppCheck Interop AAR",
+      "version": "17.1.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 5104,
+      "sha256": "1ea110a8d636c43260a1f07d7a45fa05488859fab3373b13042f811205b6fe3c"
+    },
+    {
+      "path": "toolchain/deps/firebase-auth-23.1.0.aar",
+      "name": "firebase-auth-23.1.0.aar",
+      "version": "",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 1267576,
+      "sha256": "62a99be2af03c48602d0b06d7b222e5241ea165bbc4406633a80fa459b8a2fbb"
+    },
+    {
+      "path": "toolchain/deps/firebase-auth-interop-20.0.0.aar",
+      "name": "Firebase Auth Interop AAR",
+      "version": "20.0.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 12039,
+      "sha256": "c09fdadfa05749cd7f5d685ff79f3c24f8bbd52ba1c81b8e6bbf4d0098c1ca49"
+    },
+    {
+      "path": "toolchain/deps/firebase-common-21.0.0.aar",
+      "name": "Firebase Common AAR",
+      "version": "21.0.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 116075,
+      "sha256": "379287d7171371512493681b398e78c341b333cf974ee81a18b1d56e7c2e385d"
+    },
+    {
+      "path": "toolchain/deps/firebase-components-18.0.0.aar",
+      "name": "Firebase Components AAR",
+      "version": "18.0.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 45720,
+      "sha256": "c7c48a3a80f44a499ebd6473bcfc7dd5a45ef523fabe2414a62515ff3c640972"
+    },
+    {
+      "path": "toolchain/deps/firebase-database-21.0.0.aar",
+      "name": "firebase-database-21.0.0.aar",
+      "version": "",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 542522,
+      "sha256": "640e07673cce465be83bbab8dfd7625a3973328affa6565ca4d9233f15b068a7"
+    },
+    {
+      "path": "toolchain/deps/firebase-database-collection-18.0.1.aar",
+      "name": "Firebase Database Collection AAR",
+      "version": "18.0.1",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 25715,
+      "sha256": "fb92604df35bf819e706432ff6e3ca9d4794cc85348d94c887622ba93b5450e0"
+    },
+    {
+      "path": "toolchain/deps/firebase-firestore-25.1.1.aar",
+      "name": "Firebase Firestore AAR",
+      "version": "25.1.1",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 1445877,
+      "sha256": "c27756e5327fbb2408df5eba1654bced058b0f67e20823de987b3485fdae6a1c"
+    },
+    {
+      "path": "toolchain/deps/fragment-1.5.4.aar",
+      "name": "AndroidX Fragment",
+      "version": "1.5.4",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 337572,
+      "sha256": "bc3c2431dda42e94bb9511c587eae890d276e4aafe393a8da7b00169186dafde"
     },
     {
       "path": "toolchain/deps/gson-2.11.0.jar",
-      "name": "Gson JSON Library",
-      "version": "2.11.0",
-      "abi": "any-jvm",
-      "role": "dep",
+      "name": "gson-2.11.0.jar",
+      "version": "",
+      "abi": "",
+      "role": "dependency",
       "sizeBytes": 298435,
       "sha256": "57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b"
     },
     {
       "path": "toolchain/deps/kotlin-stdlib-1.9.22.jar",
-      "name": "Kotlin Standard Library",
-      "version": "1.9.22",
-      "abi": "any-jvm",
-      "role": "dep",
+      "name": "kotlin-stdlib-1.9.22.jar",
+      "version": "",
+      "abi": "",
+      "role": "dependency",
       "sizeBytes": 1718956,
       "sha256": "6abe146c27864138b874ccccfe5f534e3eb923c99a1b7b5d45494ee5694f3e0a"
     },
     {
-      "path": "toolchain/deps/annotation-jvm-1.8.0.jar",
-      "name": "AndroidX Annotations",
-      "version": "1.8.0",
-      "abi": "any-jvm",
-      "role": "dep",
-      "sizeBytes": 56126,
-      "sha256": "9aab326d9492800991854360ac248f493ce7f7c3183519309b78ace9e240f6f6"
+      "path": "toolchain/deps/lifecycle-process-2.6.2.aar",
+      "name": "AndroidX Lifecycle Process",
+      "version": "2.6.2",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 16105,
+      "sha256": "0f33b1bd017f965a6afb2e7bf3e3bd343c624061c1986dea8ba2469d04349437"
     },
     {
-      "path": "toolchain/deps/firebase-auth-23.1.0.aar",
-      "name": "Firebase Auth AAR",
-      "version": "23.1.0",
-      "abi": "android-aar",
-      "role": "dep",
-      "sizeBytes": 1267576,
-      "sha256": "62a99be2af03c48602d0b06d7b222e5241ea165bbc4406633a80fa459b8a2fbb"
+      "path": "toolchain/deps/lifecycle-runtime-2.6.2.aar",
+      "name": "AndroidX Lifecycle Runtime",
+      "version": "2.6.2",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 21738,
+      "sha256": "4867fd5279742fba8388821930cb2affe06d81a52814e7e41e70392ea0ef887c"
     },
     {
-      "path": "toolchain/deps/firebase-database-21.0.0.aar",
-      "name": "Firebase Realtime DB AAR",
-      "version": "21.0.0",
-      "abi": "android-aar",
-      "role": "dep",
-      "sizeBytes": 542522,
-      "sha256": "640e07673cce465be83bbab8dfd7625a3973328affa6565ca4d9233f15b068a7"
+      "path": "toolchain/deps/lifecycle-viewmodel-2.6.2.aar",
+      "name": "AndroidX Lifecycle ViewModel",
+      "version": "2.6.2",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 39793,
+      "sha256": "e4ff4338999e1c6c9c724719f5d4aa7dd61bf6f545d5256a27a9d375df9f2330"
     },
     {
       "path": "toolchain/deps/material-1.12.0.aar",
-      "name": "Material 3 Components AAR",
-      "version": "1.12.0",
-      "abi": "android-aar",
-      "role": "dep",
+      "name": "material-1.12.0.aar",
+      "version": "",
+      "abi": "",
+      "role": "dependency",
       "sizeBytes": 2323473,
       "sha256": "4a672941b626b9ab91ae893ed22598ea53ad69125c858c0a59fa9b90daa5cb08"
+    },
+    {
+      "path": "toolchain/deps/okhttp-4.12.0.jar",
+      "name": "okhttp-4.12.0.jar",
+      "version": "",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 789531,
+      "sha256": "b1050081b14bb7a3a7e55a4d3ef01b5dcfabc453b4573a4fc019767191d5f4e0"
+    },
+    {
+      "path": "toolchain/deps/okio-jvm-3.6.0.jar",
+      "name": "okio-jvm-3.6.0.jar",
+      "version": "",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 359580,
+      "sha256": "67543f0736fc422ae927ed0e504b98bc5e269fda0d3500579337cb713da28412"
+    },
+    {
+      "path": "toolchain/deps/protolite-well-known-types-18.0.0.aar",
+      "name": "Firebase Protolite Types AAR",
+      "version": "18.0.0",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 566005,
+      "sha256": "9ac16b795b44c4ba87937ba0a850260d393f9dc25ff469d52a7bad528daac986"
+    },
+    {
+      "path": "toolchain/deps/recyclerview-1.3.2.aar",
+      "name": "AndroidX RecyclerView",
+      "version": "1.3.2",
+      "abi": "",
+      "role": "dependency",
+      "sizeBytes": 409423,
+      "sha256": "005cf51510493a24fa48baae1a455a5258515391351a71717dd33cba95211966"
     }
   ]
 }

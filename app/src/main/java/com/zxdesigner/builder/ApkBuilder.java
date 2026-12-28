@@ -166,8 +166,12 @@ public class ApkBuilder {
                 return;
             }
 
-            // Use minimal bootclasspath by default when project has 0 custom libraries (faster & safer!)
-            boolean skipOptionalDeps = (libCount == 0);
+            // First attempt ALWAYS includes the bundled toolchain deps (Material3,
+            // Firebase, OkHttp, Gson...). Skipping them when the project has 0 custom
+            // libraries caused ECJ/D8 to miss classes that generated code can
+            // reference. The minimal-classpath mode is kept only for the Auto-Fixer
+            // retry (and even there, project lib/ deps are always included).
+            boolean skipOptionalDeps = false;
             File apkOut;
             try {
                 apkOut = LocalApkCompiler.compile(ctx, srcRoot, toolchain, skipOptionalDeps, new LocalApkCompiler.Callback() {

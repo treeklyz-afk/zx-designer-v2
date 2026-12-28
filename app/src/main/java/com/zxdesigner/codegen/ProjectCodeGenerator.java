@@ -224,9 +224,56 @@ public final class ProjectCodeGenerator {
                 "## Build APK\n1. Push to GitHub to run `.github/workflows/build-apk.yml`\n" +
                 "2. Or run `bash zx_build.sh . /path/to/toolchain`\n");
 
+        // 9. Sketchware-style project lib/ folder: copy every bundled dependency
+        //    (jar + aar) into <project>/lib/ so the exported project is fully
+        //    self-contained and the on-device compiler resolves deps from the
+        //    project itself (LocalApkCompiler reads lib/ and libs/). This is the
+        //    same layout Sketchware uses: all of a project's libraries live in
+        //    its lib folder, not scattered in the toolchain.
+        if (ctx != null) {
+            copyBundledDepsToLib(ctx, outRoot);
+        }
+
         GeneratedOutput out = new GeneratedOutput(outRoot, active.size(), widgetTotal);
         collectFiles(outRoot, outRoot, out.files);
         return out;
+    }
+
+    /**
+     * Copies all bundled toolchain dependencies (toolchain/deps/*.{jar,aar}) into
+     * the generated project's lib/ folder. Source preference: the already-extracted
+     * toolchain on disk (fast, SHA-verified), falling back to raw assets.
+     * Best-effort: any failure is swallowed so generation never breaks because of lib/.
+     */
+    private static void copyBundledDepsToLib(Context ctx, File outRoot) {
+        try {
+            File libDir = new File(outRoot, "lib");
+            if (!libDir.exists()) libDir.mkdirs();
+            // 1) From extracted toolchain deps dir (preferred)
+            File extractedDeps = new File(ctx.getFilesDir(), "toolchain/deps");
+            File[] files = extractedDeps.listFiles();
+            if (files != null && files.length > 0) {
+                for (File f : files) {
+                    String n = f.getName().toLowerCase();
+                    if (f.isFile() && (n.endsWith(".jar") || n.endsWith(".aar"))) {
+                        copyFile(f, new File(libDir, f.getName()));
+                    }
+                }
+                return;
+            }
+            // 2) Fallback: copy straight from assets
+            String[] assetFiles = ctx.getAssets().list("toolchain/deps");
+            if (assetFiles != null) {
+                for (String name : assetFiles) {
+                    String n = name.toLowerCase();
+                    if (n.endsWith(".jar") || n.endsWith(".aar")) {
+                        copyAssetIfExists(ctx, "toolchain/deps/" + name, new File(libDir, name));
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // lib/ copy is best-effort; on-device build also reads toolchain deps/
+        }
     }
 
     public static File zipDirectory(File sourceDir, File destZip) throws Exception {
