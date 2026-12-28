@@ -31,6 +31,7 @@ import java.io.File;
 public class BuildApkActivity extends BaseZxActivity {
     private ZxProject project;
     private TextView stageTv, durationTv, logTv, errorCardTv, autoFixBadge;
+    private TextView autoFixMainBtn;
     private ProgressBar progressBar;
     private LinearLayout errorPanel;
     private ScrollView logScroll;
@@ -121,6 +122,15 @@ public class BuildApkActivity extends BaseZxActivity {
         body.addView(UiKit.sectionLabel(this, "Live Build Logs"));
         logScroll = new ScrollView(this);
         logScroll.setBackground(ColorUtil.roundRect(Color.parseColor("#030507"), ColorUtil.dp(this, 14), ColorUtil.dp(this, 1), UiKit.STROKE));
+
+        // ALWAYS-VISIBLE Auto-Fixer CTA: user asked that on any build failure one tap on
+        // Auto-Fix repairs the project (package, manifest, toolchain, classpath) and rebuilds.
+        autoFixMainBtn = UiKit.primaryButton(this, "✦ Auto-Fix & Build APK", v -> startBuild(true));
+        LinearLayout.LayoutParams afLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        afLp.topMargin = ColorUtil.dp(this, 12);
+        afLp.bottomMargin = ColorUtil.dp(this, 10);
+        body.addView(autoFixMainBtn, afLp);
+
         logTv = new TextView(this);
         logTv.setTypeface(Typeface.MONOSPACE);
         logTv.setTextSize(Responsive.safeSp(this, 11.5f));
@@ -174,10 +184,20 @@ public class BuildApkActivity extends BaseZxActivity {
                     lastExactError = exactError + (fileHint.isEmpty() ? "" : "\nFile: " + fileHint + (lineHint > 0 ? ":" + lineHint : ""));
                     File possibleZip = new File(getFilesDir(), "exports/" + project.appName.trim().toLowerCase().replaceAll("[^a-z0-9]+", "_") + "_zx_project.zip");
                     if (possibleZip.exists()) lastExportedZip = possibleZip;
-                    stageTv.setText("Build Stopped — Action Needed");
+                    stageTv.setText("Build Stopped — Tap Auto-Fix Below");
                     durationTv.setText("Duration: " + String.format("%.2fs", durationMs / 1000.0));
                     errorCardTv.setText(lastExactError);
                     errorPanel.setVisibility(View.VISIBLE);
+                    // Pulse the always-visible Auto-Fix button so the recovery action is obvious.
+                    if (autoFixMainBtn != null) {
+                        autoFixMainBtn.setText("✦ Tap Here: Auto-Fix & Rebuild");
+                        android.view.animation.Animation pulse = android.view.animation.AnimationUtils.loadAnimation(
+                                BuildApkActivity.this, android.R.anim.fade_in);
+                        pulse.setRepeatCount(android.view.animation.Animation.INFINITE);
+                        pulse.setRepeatMode(android.view.animation.Animation.REVERSE);
+                        pulse.setDuration(700);
+                        autoFixMainBtn.startAnimation(pulse);
+                    }
                 });
             }
 

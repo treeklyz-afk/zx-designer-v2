@@ -34,6 +34,16 @@ Every push to `main` (or manual dispatch in **Actions → Build ZX Designer V2 A
 3. Verifies APK signature via `apksigner`
 4. Uploads `ZXDesigner-v2-debug-apk` as a downloadable artifact
 
+## v2.5.0 — Working Widgets + Auto Menu System (Dec 2026)
+- **Auto Menu/Drawer system**: Canvas pe **HEADER** daalte hi Side Menu (MENU_DRAWER) auto-create + connect ho jata hai (☰ button → TOGGLE_DRAWER). MENU_DRAWER daalne par Header auto-add hota hai. Menu items project screens se auto-fill hote hain aur naam match par auto-navigate karte hain.
+- **New working widget families** (Native Java + Compose + Canvas preview + Property Sheet): HEADER, MENU_DRAWER, BOTTOM_NAV, TABS, SEARCH_BAR, CAROUSEL (auto-slide), LIST_VIEW, GRID_VIEW, FORM (validation), LOGIN_FORM (email/password validation + auto Home navigation), CHECKBOX, RADIO, SEEKBAR, RATING, FLOATING_BUTTON (FAB), API_DATA (real HttpURLConnection GET). Total core types 32 → **47**, saare 1056 catalog widgets inhi working types par map hote hain.
+- **Generated APK drawer**: FrameLayout root + hidden drawer panel + scrim; header ☰ toggles it; menu item click matching screen open karta hai, warna clear toast.
+- **Real icons in generated APKs**: bundled 1,200-icon Lucide pack se vector drawables (menu/close/search/chevron + user-picked icons) generated project me embed hote hain, guaranteed fallback drawables ke saath.
+- **Material 3 UI upgrade**: real `MaterialButton`, `MaterialCardView`, `TextInputLayout` outlined inputs (`UiKit`).
+- **Auto-Fix & Build APK button**: Build screen par hamesha visible bada CTA; build fail par pulse highlight ke saath "Tap Here: Auto-Fix & Rebuild". `BuildAutoFixer` generated manifest missing-package error (aapt2) ko bhi repair karta hai.
+- **Compose manifest fix**: generated Compose project manifest me `package` attribute ab hamesha likha jata hai.
+- Verified: main `assembleDebug` + `assembleRelease` successful; generated test project (HEADER/MENU_DRAWER/TABS/FORM/LOGIN/API_DATA/FAB...) bundled `zx_build.sh` toolchain se end-to-end APK build + sign verified.
+
 ## v2.4.0 — Complete Fix Release (Dec 2026)
 - **All-device on-device builds:** native `aapt2`/`zipalign` now ship for **both arm64-v8a and x86_64** (jniLibs + assets), so APK building works on phones *and* x86_64 emulators.
 - **D8 crash fixed:** dexing now uses the programmatic `D8Command`/`D8.run()` API. The old `D8.main()` call invoked `System.exit()` and could kill the app process on dex errors.

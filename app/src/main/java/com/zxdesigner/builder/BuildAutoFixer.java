@@ -9,6 +9,10 @@ import com.zxdesigner.model.ZxProject;
 import com.zxdesigner.model.ZxWidgetSpec;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -158,6 +162,15 @@ public final class BuildAutoFixer {
             report.add("Cleared stale dex-opt cache & flagged fresh toolchain extraction (0444 read-only).");
         }
 
+        // aapt2: "<manifest> must have a 'package' attribute" (Compose projects generated
+        // before the manifest-package fix). Patch the generated manifest in place so the
+        // automatic retry compiles without needing a full project regeneration.
+        if (e.contains("must have a 'package' attribute") || e.contains("missing 'package' attribute")) {
+            if (repairGeneratedManifestPackage(projectBuildRoot)) {
+                report.add("Fixed AndroidManifest.xml: added missing package attribute (aapt2 link error).");
+            }
+        }
+
         // Dependency classpath collision inside ECJ
         if (e.contains("invocationtargetexception") || e.contains("classpath")
                 || e.contains("ecj") || e.contains("bad class file") || e.contains("incompatible")) {
@@ -181,5 +194,71 @@ public final class BuildAutoFixer {
             if (children != null) for (File c : children) cleanDir(c);
         }
         f.delete();
+    }
+
+    /**
+     * Repairs a generated AndroidManifest.xml that is missing the package attribute
+     * (aapt2 link fails with "must have a 'package' attribute"). The package is derived
+     * from the generated Java/Kotlin source tree (first directory under src/main/java
+     * that contains a .java/.kt file), falling back to com.example.zxapp.
+     * Returns true when the manifest was patched.
+     */
+    public static boolean repairGeneratedManifestPackage(File projectBuildRoot) {
+        if (projectBuildRoot == null) return false;
+        File manifest = new File(projectBuildRoot, "app/src/main/AndroidManifest.xml");
+        if (!manifest.exists()) return false;
+        try {
+            String xml = new String(Files.readAllBytes(manifest.toPath()), StandardCharsets.UTF_8);
+            if (xml.contains("package=\"")) return false;
+            String pkg = detectPackageFromSources(new File(projectBuildRoot, "app/src/main/java"));
+            if (pkg == null || pkg.isEmpty()) pkg = "com.example.zxapp";
+            String fixed;
+            int lt = xml.indexOf("<manifest");
+            if (lt < 0) return false;
+            int gt = xml.indexOf('>', lt);
+            if (gt < 0) return false;
+            String head = xml.substring(lt, gt);
+            if (head.endsWith("/")) {
+                fixed = xml.substring(0, gt - 1) + " package=\"" + pkg + "\"/>" + xml.substring(gt + 1);
+            } else {
+                fixed = xml.substring(0, gt) + " package=\"" + pkg + "\">" + xml.substring(gt + 1);
+            }
+            try (FileOutputStream fos = new FileOutputStream(manifest)) {
+                fos.write(fixed.getBytes(StandardCharsets.UTF_8));
+            }
+            return true;
+        } catch (IOException | RuntimeException ex) {
+            return false;
+        }
+    }
+
+    private static String detectPackageFromSources(File javaRoot) {
+        if (javaRoot == null || !javaRoot.exists()) return null;
+        File[] kids = javaRoot.listFiles();
+        if (kids == null) return null;
+        for (File k : kids) {
+            if (!k.isDirectory()) continue;
+            String found = findPackageDir(k, k.getName(), 6);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static String findPackageDir(File dir, String path, int depth) {
+        if (depth < 0 || dir == null) return null;
+        File[] files = dir.listFiles();
+        if (files == null) return null;
+        for (File f : files) {
+            if (f.isFile() && (f.getName().endsWith(".java") || f.getName().endsWith(".kt"))) {
+                return path;
+            }
+        }
+        for (File f : files) {
+            if (f.isDirectory()) {
+                String r = findPackageDir(f, path + "." + f.getName(), depth - 1);
+                if (r != null) return r;
+            }
+        }
+        return null;
     }
 }

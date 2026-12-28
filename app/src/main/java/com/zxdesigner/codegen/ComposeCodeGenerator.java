@@ -93,7 +93,8 @@ public final class ComposeCodeGenerator {
         }
         write(new File(mainDir, "AndroidManifest.xml"),
                 "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-                "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n" +
+                "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"\n" +
+                "    package=\"" + pkg + "\">\n" +
                 permXml +
                 "    <application android:label=\"@string/app_name\" android:theme=\"@android:style/Theme.Material.NoActionBar\">\n" +
                 "        <activity android:name=\".MainActivity\" android:exported=\"true\">\n" +
@@ -183,6 +184,7 @@ public final class ComposeCodeGenerator {
         sb.append("import androidx.compose.foundation.layout.*\n");
         sb.append("import androidx.compose.foundation.rememberScrollState\n");
         sb.append("import androidx.compose.foundation.verticalScroll\n");
+        sb.append("import androidx.compose.foundation.clickable\n");
         sb.append("import androidx.compose.material3.*\n");
         sb.append("import androidx.compose.runtime.*\n");
         sb.append("import androidx.compose.ui.Modifier\n");
@@ -192,6 +194,7 @@ public final class ComposeCodeGenerator {
         sb.append("@Composable\n");
         sb.append("fun ").append(fn).append("(onNavigate: (String) -> Unit, onBack: () -> Unit) {\n");
         sb.append("    Surface(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {\n");
+        sb.append("    var drawerOpen by remember { mutableStateOf(false) }\n");
         sb.append("        Column(\n");
         sb.append("            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),\n");
         sb.append("            verticalArrangement = Arrangement.spacedBy(12.dp)\n");
@@ -244,6 +247,180 @@ public final class ComposeCodeGenerator {
                     sb.append("                NavigationBarItem(selected = ").append(ni == 0).append(", onClick = { ").append(ni == 0 ? "" : "onNavigate(\"" + routeOf(navItems[ni].trim()) + "\")").append(" }, icon = { Text(\"").append(esc(navItems[ni].trim())).append("\") }, label = { Text(\"").append(esc(navItems[ni].trim())).append("\") })\n");
                 }
                 sb.append("            }\n");
+            } else if ("HEADER".equals(w.type)) {
+                sb.append("            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {\n");
+                sb.append("                Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {\n");
+                if ("true".equalsIgnoreCase(w.prop("showMenu", "true"))) {
+                    sb.append("                    IconButton(onClick = { ").append(clickCode.isEmpty() ? "drawerOpen = !drawerOpen" : clickCode).append(" }) { Text(\"☰\", style = MaterialTheme.typography.headlineSmall) }\n");
+                }
+                sb.append("                    Column {\n");
+                sb.append("                        Text(\"").append(esc(w.prop("title", w.label))).append("\", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)\n");
+                String hsub = w.prop("subtitle", "");
+                if (!hsub.isEmpty()) {
+                    sb.append("                        Text(\"").append(esc(hsub)).append("\", style = MaterialTheme.typography.bodySmall)\n");
+                }
+                sb.append("                    }\n");
+                sb.append("                }\n            }\n");
+                sb.append("            if (drawerOpen) {\n");
+                sb.append("                Card(modifier = Modifier.fillMaxWidth()) {\n");
+                sb.append("                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {\n");
+                sb.append("                        Text(\"Menu\", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n");
+                for (String mi : menuItemNames(project)) {
+                    sb.append("                        TextButton(onClick = { onNavigate(\"").append(routeOf(mi)).append("\"); drawerOpen = false }) { Text(\"").append(esc(mi)).append("\") }\n");
+                }
+                sb.append("                    }\n                }\n            }\n");
+            } else if ("MENU_DRAWER".equals(w.type)) {
+                sb.append("            Card(modifier = Modifier.fillMaxWidth()) {\n");
+                sb.append("                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {\n");
+                sb.append("                    Text(\"").append(esc(w.prop("title", "Menu"))).append("\", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n");
+                String[] mItems = w.prop("items", "Home,Profile,Settings,About").split(",");
+                for (String mi : mItems) {
+                    String label = mi.trim();
+                    if (label.isEmpty()) continue;
+                    sb.append("                    TextButton(onClick = { onNavigate(\"").append(routeOf(label)).append("\") }) { Text(\"").append(esc(label)).append("\") }\n");
+                }
+                sb.append("                }\n            }\n");
+            } else if ("BOTTOM_NAV".equals(w.type)) {
+                sb.append("            NavigationBar {\n");
+                String[] navItems = w.prop("items", "Home,Search,Saved,Profile").split(",");
+                for (int ni = 0; ni < navItems.length; ni++) {
+                    String label = navItems[ni].trim();
+                    if (label.isEmpty()) continue;
+                    sb.append("                NavigationBarItem(selected = ").append(ni == 0).append(", onClick = { onNavigate(\"").append(routeOf(label)).append("\") }, icon = { Text(\"").append(esc(label)).append("\") }, label = { Text(\"").append(esc(label)).append("\") })\n");
+                }
+                sb.append("            }\n");
+            } else if ("TABS".equals(w.type)) {
+                sb.append("            var tabIndex").append(i).append(" by remember { mutableStateOf(0) }\n");
+                sb.append("            val tabNames").append(i).append(" = listOf(");
+                String[] tItems = w.prop("items", "Overview,Details,Reviews").split(",");
+                boolean firstTab = true;
+                for (String ti : tItems) {
+                    if (ti.trim().isEmpty()) continue;
+                    if (!firstTab) sb.append(", ");
+                    firstTab = false;
+                    sb.append("\"").append(esc(ti.trim())).append("\"");
+                }
+                sb.append(")\n");
+                sb.append("            Card(modifier = Modifier.fillMaxWidth()) {\n");
+                sb.append("                Column(modifier = Modifier.padding(12.dp)) {\n");
+                sb.append("                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n");
+                for (int ti = 0; ti < tItems.length; ti++) {
+                    String label = tItems[ti].trim();
+                    if (label.isEmpty()) continue;
+                    sb.append("                        FilterChip(selected = tabIndex").append(i).append(" == ").append(ti).append(", onClick = { tabIndex").append(i).append(" = ").append(ti).append(" }, label = { Text(\"").append(esc(label)).append("\") })\n");
+                }
+                sb.append("                    }\n");
+                sb.append("                    Spacer(modifier = Modifier.height(8.dp))\n");
+                sb.append("                    Text(if (tabNames").append(i).append(".isNotEmpty()) tabNames").append(i).append("[tabIndex").append(i).append("] + \" — ").append(esc(w.prop("content", ""))).append("\" else \"\", style = MaterialTheme.typography.bodyMedium)\n");
+                sb.append("                }\n            }\n");
+            } else if ("SEARCH_BAR".equals(w.type)) {
+                sb.append("            var search").append(i).append(" by remember { mutableStateOf(\"\") }\n");
+                sb.append("            OutlinedTextField(value = search").append(i).append(", onValueChange = { search").append(i).append(" = it }, label = { Text(\"").append(esc(w.prop("hint", "Search..."))).append("\") }, modifier = Modifier.fillMaxWidth(), singleLine = true)\n");
+                sb.append("            Text(if (search").append(i).append(".isEmpty()) \"").append(esc(w.prop("targetText", "Type to filter"))).append("\" else \"Searching for: \" + search").append(i).append(", style = MaterialTheme.typography.bodySmall)\n");
+            } else if ("CAROUSEL".equals(w.type)) {
+                sb.append("            Card(modifier = Modifier.fillMaxWidth(), onClick = { ").append(clickCode).append(" }) {\n");
+                sb.append("                Column(modifier = Modifier.padding(16.dp)) {\n");
+                String cTitle = w.prop("title", "");
+                if (!cTitle.isEmpty()) {
+                    sb.append("                    Text(\"").append(esc(cTitle)).append("\", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n");
+                }
+                String[] cItems = w.prop("items", "Sale 50% OFF,New Arrivals,Best Sellers").split(",");
+                for (String ci : cItems) {
+                    String label = ci.trim();
+                    if (label.isEmpty()) continue;
+                    sb.append("                    Text(\"• ").append(esc(label)).append("\", style = MaterialTheme.typography.bodyMedium)\n");
+                }
+                sb.append("                }\n            }\n");
+            } else if ("LIST_VIEW".equals(w.type)) {
+                sb.append("            Card(modifier = Modifier.fillMaxWidth()) {\n");
+                sb.append("                Column(modifier = Modifier.padding(12.dp)) {\n");
+                String lTitle = w.prop("title", "");
+                if (!lTitle.isEmpty()) {
+                    sb.append("                    Text(\"").append(esc(lTitle)).append("\", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n");
+                    sb.append("                    Spacer(modifier = Modifier.height(6.dp))\n");
+                }
+                String[] lItems = w.prop("items", "Item One,Item Two,Item Three").split(",");
+                for (String li : lItems) {
+                    String label = li.trim();
+                    if (label.isEmpty()) continue;
+                    sb.append("                    ListItem(headlineContent = { Text(\"").append(esc(label)).append("\") }, modifier = Modifier.clickable { onNavigate(\"").append(routeOf(label)).append("\") })\n");
+                    sb.append("                    HorizontalDivider()\n");
+                }
+                sb.append("                }\n            }\n");
+            } else if ("GRID_VIEW".equals(w.type)) {
+                sb.append("            Card(modifier = Modifier.fillMaxWidth()) {\n");
+                sb.append("                Column(modifier = Modifier.padding(12.dp)) {\n");
+                String gTitle = w.prop("title", "");
+                if (!gTitle.isEmpty()) {
+                    sb.append("                    Text(\"").append(esc(gTitle)).append("\", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n");
+                    sb.append("                    Spacer(modifier = Modifier.height(6.dp))\n");
+                }
+                String[] gItems = w.prop("items", "Food,Travel,Music,Sports,Tech,Health").split(",");
+                int gCols = 3;
+                try { gCols = Math.max(1, Math.min(4, Integer.parseInt(w.prop("columns", "3").trim()))); } catch (Exception ignored) {}
+                for (int gr = 0; gr * gCols < gItems.length; gr++) {
+                    sb.append("                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n");
+                    for (int gc = 0; gc < gCols; gc++) {
+                        int gi = gr * gCols + gc;
+                        if (gi >= gItems.length) break;
+                        String label = gItems[gi].trim();
+                        sb.append("                        AssistChip(onClick = { onNavigate(\"").append(routeOf(label)).append("\") }, label = { Text(\"").append(esc(label)).append("\") }, modifier = Modifier.weight(1f))\n");
+                    }
+                    sb.append("                    }\n");
+                    sb.append("                    Spacer(modifier = Modifier.height(8.dp))\n");
+                }
+                sb.append("                }\n            }\n");
+            } else if ("FORM".equals(w.type)) {
+                sb.append("            Card(modifier = Modifier.fillMaxWidth()) {\n");
+                sb.append("                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {\n");
+                sb.append("                    Text(\"").append(esc(w.prop("title", "Form"))).append("\", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)\n");
+                String[] fFields = w.prop("fields", "Name|TEXT,Email|EMAIL").split(",");
+                for (int fi = 0; fi < fFields.length; fi++) {
+                    String[] parts = fFields[fi].split("\\|");
+                    String flabel = parts[0].trim();
+                    if (flabel.isEmpty()) continue;
+                    sb.append("                    var formField").append(i).append("_").append(fi).append(" by remember { mutableStateOf(\"\") }\n");
+                    sb.append("                    var formError").append(i).append("_").append(fi).append(" by remember { mutableStateOf<String?>(null) }\n");
+                    sb.append("                    OutlinedTextField(value = formField").append(i).append("_").append(fi).append(", onValueChange = { formField").append(i).append("_").append(fi).append(" = it; formError").append(i).append("_").append(fi).append(" = null }, label = { Text(\"").append(esc(flabel)).append("\") }, isError = formError").append(i).append("_").append(fi).append(" != null, supportingText = { formError").append(i).append("_").append(fi).append("?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())\n");
+                }
+                sb.append("                    var formDone").append(i).append(" by remember { mutableStateOf(false) }\n");
+                sb.append("                    Button(onClick = {\n");
+                for (int fi = 0; fi < fFields.length; fi++) {
+                    String[] parts = fFields[fi].split("\\|");
+                    String flabel = parts[0].trim();
+                    if (flabel.isEmpty()) continue;
+                    String ftype = parts.length > 1 ? parts[1].trim().toUpperCase() : "TEXT";
+                    sb.append("                        if (formField").append(i).append("_").append(fi).append(".isBlank()) { formError").append(i).append("_").append(fi).append(" = \"").append(esc(flabel)).append(" is required\" }");
+                    if ("EMAIL".equals(ftype)) {
+                        sb.append(" else if (!formField").append(i).append("_").append(fi).append(".contains(\"@\")) { formError").append(i).append("_").append(fi).append(" = \"Enter a valid email\" }");
+                    }
+                    sb.append("\n");
+                }
+                sb.append("                        formDone").append(i).append(" = true\n");
+                sb.append("                    }, modifier = Modifier.fillMaxWidth()) { Text(\"").append(esc(w.prop("buttonText", "Submit"))).append("\") }\n");
+                sb.append("                    if (formDone").append(i).append(") { Text(\"✓ Form submitted successfully\", color = MaterialTheme.colorScheme.primary) }\n");
+                sb.append("                }\n            }\n");
+            } else if ("LOGIN_FORM".equals(w.type)) {
+                sb.append("            Card(modifier = Modifier.fillMaxWidth()) {\n");
+                sb.append("                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {\n");
+                sb.append("                    Text(\"").append(esc(w.prop("title", "Welcome Back"))).append("\", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)\n");
+                sb.append("                    var loginEmail").append(i).append(" by remember { mutableStateOf(\"\") }\n");
+                sb.append("                    var loginPass").append(i).append(" by remember { mutableStateOf(\"\") }\n");
+                sb.append("                    var loginError").append(i).append(" by remember { mutableStateOf<String?>(null) }\n");
+                sb.append("                    OutlinedTextField(value = loginEmail").append(i).append(", onValueChange = { loginEmail").append(i).append(" = it }, label = { Text(\"Email\") }, modifier = Modifier.fillMaxWidth(), singleLine = true)\n");
+                sb.append("                    OutlinedTextField(value = loginPass").append(i).append(", onValueChange = { loginPass").append(i).append(" = it }, label = { Text(\"Password\") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())\n");
+                sb.append("                    loginError").append(i).append("?.let { Text(it, color = MaterialTheme.colorScheme.error) }\n");
+                sb.append("                    Button(onClick = {\n");
+                sb.append("                        loginError").append(i).append(" = when {\n");
+                sb.append("                            !loginEmail").append(i).append(".contains(\"@\") -> \"Enter a valid email\"\n");
+                sb.append("                            loginPass").append(i).append(".length < 6 -> \"Password must be at least 6 characters\"\n");
+                sb.append("                            else -> null\n");
+                sb.append("                        }\n");
+                if (!clickCode.isEmpty()) {
+                    sb.append("                        if (loginError").append(i).append(" == null) { ").append(clickCode).append(" }\n");
+                }
+                sb.append("                    }, modifier = Modifier.fillMaxWidth()) { Text(\"").append(esc(w.prop("buttonText", "Login"))).append("\") }\n");
+                sb.append("                }\n            }\n");
             } else if ("DIVIDER".equals(w.type)) {
                 sb.append("            HorizontalDivider()\n");
             } else if ("TEXT".equals(w.type)) {
@@ -262,6 +439,18 @@ public final class ComposeCodeGenerator {
         }
         sb.append("        }\n    }\n}\n");
         return sb.toString();
+    }
+
+    private static java.util.List<String> menuItemNames(ZxProject project) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (project == null || project.activities == null) return out;
+        for (ZxActivitySpec a : project.activities) {
+            if (!a.enabled || !a.included) continue;
+            String n = a.displayTitle != null && !a.displayTitle.trim().isEmpty() ? a.displayTitle.trim() : a.name;
+            if (n != null && !n.trim().isEmpty()) out.add(n.trim());
+            if (out.size() >= 8) break;
+        }
+        return out;
     }
 
     private static String buildClickCode(ZxActionSpec action, ZxProject project) {

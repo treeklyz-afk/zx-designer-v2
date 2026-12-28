@@ -22,11 +22,17 @@ import android.widget.Toast;
 import androidx.core.content.FileProvider;
 
 import com.zxdesigner.R;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.File;
 
 /**
- * Bold, modern dark-neon Material 3 UI toolkit for ZX Designer V2.4:
+ * Bold, modern dark-neon Material 3 UI toolkit for ZX Designer V2.5:
+ * - Real Material 3 components (MaterialButton ripple+elevation, MaterialCardView,
+ *   outlined TextInputLayout) so every screen gets authentic M3 motion & states
  * - Bigger, confident touch targets (48–54dp buttons, 50dp inputs, 18dp rounded cards)
  * - Crisp contrast, generous padding & clean typography hierarchy
  * - Safe Responsive.safeSp scaling so text looks bold without clipping on any phone/tablet
@@ -127,6 +133,8 @@ public final class UiKit {
     }
 
     public static LinearLayout makeCard(Context ctx, boolean highlight) {
+        // Kept LinearLayout-typed for full source compatibility with every existing
+        // caller (card.addView(child)). New screens should prefer makeMaterialCard().
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
         int pad = Responsive.isCompactPhone(ctx) ? ColorUtil.dp(ctx, 14) : ColorUtil.dp(ctx, 16);
@@ -141,6 +149,25 @@ public final class UiKit {
         lp.bottomMargin = ColorUtil.dp(ctx, 12);
         card.setLayoutParams(lp);
         return card;
+    }
+
+    /** Real MaterialCardView card for new/upgraded screens. Children go inside directly. */
+    public static MaterialCardView makeMaterialCard(Context ctx, boolean highlight) {
+        MaterialCardView cardView = new MaterialCardView(ctx);
+        cardView.setRadius(ColorUtil.dp(ctx, 20));
+        cardView.setCardElevation(ColorUtil.dp(ctx, highlight ? 6 : 2));
+        cardView.setStrokeWidth(ColorUtil.dp(ctx, 1));
+        if (highlight) {
+            cardView.setCardBackgroundColor(Color.parseColor("#0C1A13"));
+            cardView.setStrokeColor(Color.argb(160, 0, 255, 135));
+        } else {
+            cardView.setCardBackgroundColor(CARD);
+            cardView.setStrokeColor(STROKE);
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = ColorUtil.dp(ctx, 12);
+        cardView.setLayoutParams(lp);
+        return cardView;
     }
 
     public static TextView iconBadge(Context ctx, String glyph, int color, int sizeDp) {
@@ -174,14 +201,20 @@ public final class UiKit {
     }
 
     public static TextView primaryButton(Context ctx, String text, View.OnClickListener click) {
-        TextView b = new TextView(ctx);
+        // Real M3 filled MaterialButton (ripple, state elevation, proper min-height).
+        // MaterialButton extends TextView, so every existing caller keeps working.
+        MaterialButton b = new MaterialButton(ctx);
         b.setText(text);
         b.setGravity(Gravity.CENTER);
         b.setTextSize(Responsive.safeSp(ctx, 15f));
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(NEON_DARK);
-        b.setBackground(ColorUtil.gradientRect(Color.parseColor("#00FF87"), Color.parseColor("#00DC7A"),
-                ColorUtil.dp(ctx, 14), 0, 0));
+        b.setAllCaps(false);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#00E87E")));
+        b.setStrokeWidth(0);
+        b.setCornerRadius(ColorUtil.dp(ctx, 16));
+        b.setElevation(ColorUtil.dp(ctx, 3));
+        b.setMinimumHeight(ColorUtil.dp(ctx, 52));
         b.setMinHeight(ColorUtil.dp(ctx, 52));
         b.setPadding(ColorUtil.dp(ctx, 18), ColorUtil.dp(ctx, 12), ColorUtil.dp(ctx, 18), ColorUtil.dp(ctx, 12));
         b.setClickable(true);
@@ -194,13 +227,19 @@ public final class UiKit {
     }
 
     public static TextView secondaryButton(Context ctx, String text, View.OnClickListener click) {
-        TextView b = new TextView(ctx);
+        // Real M3 outlined MaterialButton.
+        MaterialButton b = new MaterialButton(ctx);
         b.setText(text);
         b.setGravity(Gravity.CENTER);
         b.setTextSize(Responsive.safeSp(ctx, 14.5f));
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(TEXT_PRIMARY);
-        b.setBackground(ColorUtil.roundRect(CARD_ALT, ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 1), Color.parseColor("#3B4A60")));
+        b.setAllCaps(false);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(CARD_ALT));
+        b.setStrokeColor(android.content.res.ColorStateList.valueOf(Color.parseColor("#3B4A60")));
+        b.setStrokeWidth(ColorUtil.dp(ctx, 1));
+        b.setCornerRadius(ColorUtil.dp(ctx, 16));
+        b.setMinimumHeight(ColorUtil.dp(ctx, 50));
         b.setMinHeight(ColorUtil.dp(ctx, 50));
         b.setPadding(ColorUtil.dp(ctx, 16), ColorUtil.dp(ctx, 12), ColorUtil.dp(ctx, 16), ColorUtil.dp(ctx, 12));
         b.setClickable(true);
@@ -248,7 +287,9 @@ public final class UiKit {
     }
 
     public static EditText makeInput(Context ctx, String hint, String initialValue, int inputType) {
-        EditText et = new EditText(ctx);
+        // Real M3 outlined text field: TextInputLayout (floating hint) + TextInputEditText.
+        // TextInputEditText extends EditText, so callers using getText()/setText() keep working.
+        TextInputEditText et = new TextInputEditText(ctx);
         et.setHint(hint);
         if (initialValue != null) et.setText(initialValue);
         et.setHintTextColor(TEXT_MUTED);
@@ -256,13 +297,35 @@ public final class UiKit {
         et.setTextSize(Responsive.safeSp(ctx, 14.5f));
         et.setMinHeight(ColorUtil.dp(ctx, 52));
         et.setInputType(inputType == 0 ? InputType.TYPE_CLASS_TEXT : inputType);
-        et.setBackground(ColorUtil.roundRect(Color.parseColor("#0A0F15"), ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 1), STROKE));
         int p = ColorUtil.dp(ctx, 14);
         et.setPadding(p, ColorUtil.dp(ctx, 12), p, ColorUtil.dp(ctx, 12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = ColorUtil.dp(ctx, 10);
         et.setLayoutParams(lp);
         return et;
+    }
+
+    /** Outlined M3 input with floating label — preferred for new/upgraded screens. */
+    public static TextInputLayout makeOutlinedInput(Context ctx, String label, String hint, String initialValue, int inputType) {
+        TextInputLayout til = new TextInputLayout(ctx);
+        til.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
+        til.setHintTextColor(android.content.res.ColorStateList.valueOf(TEXT_MUTED));
+        til.setBoxStrokeColor(NEON);
+        til.setBoxCornerRadii(ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 14));
+        TextInputEditText et = new TextInputEditText(ctx);
+        et.setHint(hint);
+        if (initialValue != null) et.setText(initialValue);
+        et.setTextColor(TEXT_PRIMARY);
+        et.setHintTextColor(TEXT_MUTED);
+        et.setTextSize(Responsive.safeSp(ctx, 14.5f));
+        et.setInputType(inputType == 0 ? InputType.TYPE_CLASS_TEXT : inputType);
+        til.addView(et);
+        til.setTag(et);
+        if (label != null && !label.isEmpty()) til.setHint(label);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = ColorUtil.dp(ctx, 10);
+        til.setLayoutParams(lp);
+        return til;
     }
 
     public static TextView label(Context ctx, String text, float sizeSp, int color, boolean bold) {

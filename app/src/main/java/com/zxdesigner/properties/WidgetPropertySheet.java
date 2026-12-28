@@ -102,6 +102,102 @@ public final class WidgetPropertySheet {
             pv.setOnCheckedChangeListener((b, ch) -> { w.setProp("passwordToggle", String.valueOf(ch)); listener.onPropertyChanged(); });
             body.addView(pv);
         }
+        if ("CHECKBOX".equals(w.type) || "RADIO".equals(w.type) || "SWITCH".equals(w.type)) {
+            addField(ctx, body, "Label Text", w.prop("text", w.label), val -> { w.setProp("text", val); listener.onPropertyChanged(); });
+            CheckBox ch = new CheckBox(ctx);
+            ch.setText("Checked by default");
+            ch.setTextColor(UiKit.TEXT_PRIMARY);
+            ch.setChecked("true".equalsIgnoreCase(w.prop("checked", "false")));
+            ch.setOnCheckedChangeListener((b, c) -> { w.setProp("checked", String.valueOf(c)); listener.onPropertyChanged(); });
+            body.addView(ch);
+        }
+        if ("SEEKBAR".equals(w.type)) {
+            addField(ctx, body, "Progress (0-100)", w.prop("progress", "50"), val -> { w.setProp("progress", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Max Value", w.prop("max", "100"), val -> { w.setProp("max", val); listener.onPropertyChanged(); });
+        }
+        if ("RATING".equals(w.type)) {
+            addField(ctx, body, "Rating (0-5)", w.prop("rating", "4"), val -> { w.setProp("rating", val); listener.onPropertyChanged(); });
+        }
+        if ("HEADER".equals(w.type)) {
+            body.addView(UiKit.sectionLabel(ctx, "Header + Auto Menu"));
+            addField(ctx, body, "Header Title", w.prop("title", w.label), val -> { w.setProp("title", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Header Subtitle", w.prop("subtitle", ""), val -> { w.setProp("subtitle", val); listener.onPropertyChanged(); });
+            CheckBox sm = new CheckBox(ctx);
+            sm.setText("Show ☰ menu button (opens Side Menu drawer)");
+            sm.setTextColor(UiKit.TEXT_PRIMARY);
+            sm.setChecked("true".equalsIgnoreCase(w.prop("showMenu", "true")));
+            sm.setOnCheckedChangeListener((b, c) -> { w.setProp("showMenu", String.valueOf(c)); listener.onPropertyChanged(); });
+            body.addView(sm);
+            body.addView(UiKit.secondaryButton(ctx, "☰ Auto-Connect Side Menu Screen", v -> {
+                w.setProp("showMenu", "true");
+                if (w.action == null) w.action = new com.zxdesigner.model.ZxActionSpec();
+                w.action.type = com.zxdesigner.model.ZxActionSpec.TOGGLE_DRAWER;
+                listener.onPropertyChanged();
+                Toast.makeText(ctx, "Header menu button connected — add a Side Menu widget on this screen and it auto-links!", Toast.LENGTH_LONG).show();
+            }));
+        }
+        if ("MENU_DRAWER".equals(w.type)) {
+            body.addView(UiKit.sectionLabel(ctx, "Side Menu (Drawer)"));
+            addField(ctx, body, "Drawer Title", w.prop("title", "Menu"), val -> { w.setProp("title", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Menu Items (comma separated)", w.prop("items", "Home,Profile,Settings,About"), val -> { w.setProp("items", val); listener.onPropertyChanged(); });
+            body.addView(UiKit.label(ctx, "Tip: item names auto-connect to screens with matching names (Home, Profile, Settings...). Create those screens and menu navigation works automatically.", 11f, UiKit.TEXT_SECONDARY, false));
+        }
+        if ("BOTTOM_NAV".equals(w.type) || "CUSTOM_NAV".equals(w.type)) {
+            body.addView(UiKit.sectionLabel(ctx, "Navigation Bar"));
+            addField(ctx, body, "Nav Items (comma separated)", w.prop("items", "Home,Search,Saved,Profile"), val -> { w.setProp("items", val); listener.onPropertyChanged(); });
+            body.addView(UiKit.label(ctx, "Items auto-connect to matching screen names when you build the APK.", 11f, UiKit.TEXT_SECONDARY, false));
+        }
+        if ("TABS".equals(w.type)) {
+            body.addView(UiKit.sectionLabel(ctx, "Tabs"));
+            addField(ctx, body, "Tab Names (comma separated)", w.prop("items", "Overview,Details,Reviews"), val -> { w.setProp("items", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Tab Content Text", w.prop("content", ""), val -> { w.setProp("content", val); listener.onPropertyChanged(); });
+        }
+        if ("SEARCH_BAR".equals(w.type)) {
+            body.addView(UiKit.sectionLabel(ctx, "Search Bar"));
+            addField(ctx, body, "Hint Text", w.prop("hint", "Search..."), val -> { w.setProp("hint", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Status Text (when empty)", w.prop("targetText", ""), val -> { w.setProp("targetText", val); listener.onPropertyChanged(); });
+        }
+        if ("CAROUSEL".equals(w.type)) {
+            body.addView(UiKit.sectionLabel(ctx, "Carousel / Slider"));
+            addField(ctx, body, "Carousel Title", w.prop("title", ""), val -> { w.setProp("title", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Slides (comma separated)", w.prop("items", ""), val -> { w.setProp("items", val); listener.onPropertyChanged(); });
+            CheckBox au = new CheckBox(ctx);
+            au.setText("Auto-slide");
+            au.setTextColor(UiKit.TEXT_PRIMARY);
+            au.setChecked("true".equalsIgnoreCase(w.prop("autoSlide", "true")));
+            au.setOnCheckedChangeListener((b, c) -> { w.setProp("autoSlide", String.valueOf(c)); listener.onPropertyChanged(); });
+            body.addView(au);
+            addField(ctx, body, "Slide Interval (ms)", w.prop("intervalMs", "3000"), val -> { w.setProp("intervalMs", val); listener.onPropertyChanged(); });
+        }
+        if ("LIST_VIEW".equals(w.type) || "GRID_VIEW".equals(w.type)) {
+            body.addView(UiKit.sectionLabel(ctx, "List / Grid"));
+            addField(ctx, body, "Section Title", w.prop("title", ""), val -> { w.setProp("title", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Items (comma separated)", w.prop("items", ""), val -> { w.setProp("items", val); listener.onPropertyChanged(); });
+            if ("GRID_VIEW".equals(w.type)) {
+                addField(ctx, body, "Columns (1-4)", w.prop("columns", "3"), val -> { w.setProp("columns", val); listener.onPropertyChanged(); });
+            }
+            body.addView(UiKit.label(ctx, "Tap on any item in the built app opens the matching screen automatically.", 11f, UiKit.TEXT_SECONDARY, false));
+        }
+        if ("FORM".equals(w.type)) {
+            body.addView(UiKit.sectionLabel(ctx, "Form"));
+            addField(ctx, body, "Form Title", w.prop("title", "Form"), val -> { w.setProp("title", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Fields: Name|TYPE, ... (TEXT/EMAIL/PASSWORD/NUMBER)", w.prop("fields", "Name|TEXT,Email|EMAIL"), val -> { w.setProp("fields", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Submit Button Text", w.prop("buttonText", "Submit"), val -> { w.setProp("buttonText", val); listener.onPropertyChanged(); });
+            body.addView(UiKit.label(ctx, "Submit validates every field, shows errors, then runs the Click Action below.", 11f, UiKit.TEXT_SECONDARY, false));
+        }
+        if ("LOGIN_FORM".equals(w.type)) {
+            body.addView(UiKit.sectionLabel(ctx, "Login Form"));
+            addField(ctx, body, "Title", w.prop("title", "Welcome Back"), val -> { w.setProp("title", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Button Text", w.prop("buttonText", "Login"), val -> { w.setProp("buttonText", val); listener.onPropertyChanged(); });
+            body.addView(UiKit.label(ctx, "Validates email + password (min 6). On success it opens your Home/Dashboard screen automatically, or the Click Action below if set.", 11f, UiKit.TEXT_SECONDARY, false));
+        }
+        if ("API_DATA".equals(w.type)) {
+            body.addView(UiKit.sectionLabel(ctx, "REST API Widget"));
+            addField(ctx, body, "Title", w.prop("title", w.label), val -> { w.setProp("title", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "Subtitle", w.prop("subtitle", ""), val -> { w.setProp("subtitle", val); listener.onPropertyChanged(); });
+            addField(ctx, body, "API URL (GET)", w.prop("url", "https://jsonplaceholder.typicode.com/posts/1"), val -> { w.setProp("url", val); listener.onPropertyChanged(); });
+            body.addView(UiKit.label(ctx, "The built app loads this URL in the background and shows the JSON response live.", 11f, UiKit.TEXT_SECONDARY, false));
+        }
 
         // Dimensions & Position
         body.addView(UiKit.sectionLabel(ctx, "Size & Style"));

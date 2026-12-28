@@ -211,6 +211,432 @@ public final class WidgetViewFactory {
                 v = sw;
                 break;
             }
+            case "CHECKBOX": {
+                android.widget.CheckBox cb = new android.widget.CheckBox(ctx);
+                cb.setText(w.prop("text", "Checkbox"));
+                cb.setTextColor(textCol);
+                cb.setTextSize(14f * theme.fontScale);
+                cb.setChecked("true".equalsIgnoreCase(w.prop("checked", "false")));
+                cb.setClickable(interactive);
+                cb.setEnabled(interactive);
+                cb.setPadding(ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8));
+                cb.setBackground(ColorUtil.roundRect(Color.parseColor("#12161C"), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 1), Color.parseColor("#232A35")));
+                v = cb;
+                break;
+            }
+            case "RADIO": {
+                android.widget.RadioButton rb = new android.widget.RadioButton(ctx);
+                rb.setText(w.prop("text", "Option"));
+                rb.setTextColor(textCol);
+                rb.setTextSize(14f * theme.fontScale);
+                rb.setChecked("true".equalsIgnoreCase(w.prop("checked", "false")));
+                rb.setClickable(interactive);
+                rb.setEnabled(interactive);
+                rb.setPadding(ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8));
+                rb.setBackground(ColorUtil.roundRect(Color.parseColor("#12161C"), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 1), Color.parseColor("#232A35")));
+                v = rb;
+                break;
+            }
+            case "SEEKBAR": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.VERTICAL);
+                ll.setPadding(ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8));
+                ll.setBackground(ColorUtil.roundRect(Color.parseColor("#12161C"), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 1), Color.parseColor("#232A35")));
+                android.widget.SeekBar sk = new android.widget.SeekBar(ctx);
+                sk.setMax(100);
+                sk.setProgress((int) safeFloat(w.prop("progress", "50"), 50f));
+                sk.setEnabled(interactive);
+                ll.addView(sk);
+                v = ll;
+                break;
+            }
+            case "RATING": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.VERTICAL);
+                ll.setPadding(ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 8));
+                ll.setBackground(ColorUtil.roundRect(Color.parseColor("#12161C"), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 1), Color.parseColor("#232A35")));
+                android.widget.RatingBar rb2 = new android.widget.RatingBar(ctx);
+                rb2.setNumStars(5);
+                rb2.setRating(safeFloat(w.prop("rating", "4"), 4f));
+                rb2.setEnabled(interactive);
+                ll.addView(rb2);
+                v = ll;
+                break;
+            }
+            case "HEADER": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.HORIZONTAL);
+                ll.setGravity(Gravity.CENTER_VERTICAL);
+                int pad = ColorUtil.dp(ctx, 12);
+                ll.setPadding(pad, ColorUtil.dp(ctx, 8), pad, ColorUtil.dp(ctx, 8));
+                int bg = ColorUtil.parseSafe(w.prop("bgColor", "#0D2F20"), Color.parseColor("#0D2F20"));
+                ll.setBackground(ColorUtil.roundRect(bg, radius, 0, 0));
+                if ("true".equalsIgnoreCase(w.prop("showMenu", "true"))) {
+                    TextView menuBtn = new TextView(ctx);
+                    menuBtn.setText("☰");
+                    menuBtn.setTextColor(Color.WHITE);
+                    menuBtn.setTextSize(20f);
+                    menuBtn.setGravity(Gravity.CENTER);
+                    ll.addView(menuBtn, new LinearLayout.LayoutParams(ColorUtil.dp(ctx, 40), ColorUtil.dp(ctx, 40)));
+                }
+                LinearLayout col = new LinearLayout(ctx);
+                col.setOrientation(LinearLayout.VERTICAL);
+                col.setPadding(ColorUtil.dp(ctx, 6), 0, 0, 0);
+                TextView t = new TextView(ctx);
+                t.setText(w.prop("title", w.label));
+                t.setTextColor(Color.WHITE);
+                t.setTextSize(17f * theme.fontScale);
+                t.setTypeface(Typeface.DEFAULT_BOLD);
+                col.addView(t);
+                String sub = w.prop("subtitle", "");
+                if (!sub.isEmpty()) {
+                    TextView st = new TextView(ctx);
+                    st.setText(sub);
+                    st.setTextColor(Color.parseColor("#B9C4D6"));
+                    st.setTextSize(12f * theme.fontScale);
+                    col.addView(st);
+                }
+                ll.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                v = ll;
+                break;
+            }
+            case "MENU_DRAWER": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.VERTICAL);
+                int pad = ColorUtil.dp(ctx, 14);
+                ll.setPadding(pad, pad, pad, pad);
+                int bg = ColorUtil.parseSafe(w.prop("bgColor", "#10141B"), Color.parseColor("#10141B"));
+                int acc = ColorUtil.parseSafe(w.prop("accentColor", theme.primaryColor), primary);
+                ll.setBackground(ColorUtil.roundRect(bg, radius, ColorUtil.dp(ctx, 1), Color.parseColor("#26303D")));
+                TextView pill = new TextView(ctx);
+                pill.setText("SIDE MENU");
+                pill.setTextSize(9f);
+                pill.setTypeface(Typeface.DEFAULT_BOLD);
+                pill.setTextColor(acc);
+                ll.addView(pill);
+                TextView t = new TextView(ctx);
+                t.setText(w.prop("title", "Menu"));
+                t.setTextColor(Color.WHITE);
+                t.setTextSize(18f);
+                t.setTypeface(Typeface.DEFAULT_BOLD);
+                ll.addView(t);
+                String[] items = w.prop("items", "Home,Profile,Settings,About").split(",");
+                for (String item : items) {
+                    String label = item.trim();
+                    if (label.isEmpty()) continue;
+                    TextView row = new TextView(ctx);
+                    row.setText("›  " + label);
+                    row.setTextColor(Color.parseColor("#E6EBF2"));
+                    row.setTextSize(14f);
+                    row.setPadding(ColorUtil.dp(ctx, 6), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 6), ColorUtil.dp(ctx, 10));
+                    ll.addView(row);
+                }
+                v = ll;
+                break;
+            }
+            case "BOTTOM_NAV": {
+                LinearLayout nav = new LinearLayout(ctx);
+                nav.setOrientation(LinearLayout.HORIZONTAL);
+                nav.setGravity(Gravity.CENTER);
+                int bg = ColorUtil.parseSafe(w.prop("bgColor", "#12151B"), Color.parseColor("#12151B"));
+                int navAccent = ColorUtil.parseSafe(w.prop("accentColor", theme.primaryColor), primary);
+                nav.setBackground(ColorUtil.roundRect(bg, radius, ColorUtil.dp(ctx, 1), Color.parseColor("#28303D")));
+                String[] items = w.prop("items", "Home,Search,Saved,Profile").split(",");
+                for (int i = 0; i < items.length; i++) {
+                    TextView tab = new TextView(ctx);
+                    tab.setText(items[i].trim());
+                    tab.setGravity(Gravity.CENTER);
+                    tab.setTextSize(11f);
+                    tab.setTypeface(i == 0 ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                    tab.setTextColor(i == 0 ? navAccent : Color.parseColor("#8A94A6"));
+                    nav.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                }
+                v = nav;
+                break;
+            }
+            case "TABS": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.VERTICAL);
+                int bg = ColorUtil.parseSafe(w.prop("bgColor", "#12151B"), Color.parseColor("#12151B"));
+                int acc = ColorUtil.parseSafe(w.prop("accentColor", theme.primaryColor), primary);
+                ll.setBackground(ColorUtil.roundRect(bg, radius, ColorUtil.dp(ctx, 1), Color.parseColor("#28303D")));
+                LinearLayout row = new LinearLayout(ctx);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                String[] items = w.prop("items", "Overview,Details,Reviews").split(",");
+                for (int i = 0; i < items.length; i++) {
+                    TextView tab = new TextView(ctx);
+                    tab.setText(items[i].trim());
+                    tab.setGravity(Gravity.CENTER);
+                    tab.setTextSize(12f);
+                    tab.setTypeface(i == 0 ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+                    tab.setTextColor(i == 0 ? acc : Color.parseColor("#8A94A6"));
+                    tab.setPadding(ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 10));
+                    row.addView(tab, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                }
+                ll.addView(row);
+                TextView content = new TextView(ctx);
+                content.setText(w.prop("content", ""));
+                content.setTextColor(Color.parseColor("#C2CAD6"));
+                content.setTextSize(12f);
+                int pad = ColorUtil.dp(ctx, 12);
+                content.setPadding(pad, pad, pad, pad);
+                ll.addView(content);
+                v = ll;
+                break;
+            }
+            case "SEARCH_BAR": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.VERTICAL);
+                int bg = ColorUtil.parseSafe(w.prop("bgColor", "#12151B"), Color.parseColor("#12151B"));
+                ll.setBackground(ColorUtil.roundRect(bg, radius, ColorUtil.dp(ctx, 1), Color.parseColor("#2B3442")));
+                LinearLayout row = new LinearLayout(ctx);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(ColorUtil.dp(ctx, 12), ColorUtil.dp(ctx, 4), ColorUtil.dp(ctx, 12), ColorUtil.dp(ctx, 4));
+                TextView icon = new TextView(ctx);
+                icon.setText("⌕");
+                icon.setTextColor(Color.parseColor("#9AA4B2"));
+                icon.setTextSize(18f);
+                row.addView(icon);
+                EditText et = new EditText(ctx);
+                et.setHint(w.prop("hint", "Search..."));
+                et.setHintTextColor(Color.parseColor("#7D8796"));
+                et.setTextColor(textCol);
+                et.setTextSize(14f);
+                et.setSingleLine(true);
+                et.setBackgroundColor(Color.TRANSPARENT);
+                et.setFocusable(interactive);
+                et.setFocusableInTouchMode(interactive);
+                row.addView(et, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                ll.addView(row);
+                TextView status = new TextView(ctx);
+                status.setText(w.prop("targetText", "Type to filter"));
+                status.setTextColor(Color.parseColor("#9AA4B2"));
+                status.setTextSize(11f);
+                status.setPadding(ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 4), ColorUtil.dp(ctx, 14), ColorUtil.dp(ctx, 8));
+                ll.addView(status);
+                v = ll;
+                break;
+            }
+            case "CAROUSEL": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.VERTICAL);
+                int bg = ColorUtil.parseSafe(w.prop("bgColor", "#10241A"), Color.parseColor("#10241A"));
+                ll.setBackground(ColorUtil.roundRect(bg, radius, ColorUtil.dp(ctx, 1), Color.parseColor("#28303D")));
+                String title = w.prop("title", "");
+                if (!title.isEmpty()) {
+                    TextView t = new TextView(ctx);
+                    t.setText(title);
+                    t.setTextColor(Color.WHITE);
+                    t.setTextSize(15f);
+                    t.setTypeface(Typeface.DEFAULT_BOLD);
+                    int pad = ColorUtil.dp(ctx, 12);
+                    t.setPadding(pad, pad, pad, ColorUtil.dp(ctx, 6));
+                    ll.addView(t);
+                }
+                android.widget.HorizontalScrollView hsv = new android.widget.HorizontalScrollView(ctx);
+                hsv.setHorizontalScrollBarEnabled(false);
+                LinearLayout row = new LinearLayout(ctx);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                String[] items = w.prop("items", "Sale 50% OFF,New Arrivals,Best Sellers").split(",");
+                for (String item : items) {
+                    String label = item.trim();
+                    if (label.isEmpty()) continue;
+                    TextView slide = new TextView(ctx);
+                    slide.setText(label);
+                    slide.setGravity(Gravity.CENTER);
+                    slide.setTextColor(Color.WHITE);
+                    slide.setTextSize(14f);
+                    slide.setTypeface(Typeface.DEFAULT_BOLD);
+                    slide.setBackground(ColorUtil.roundRect(Color.parseColor("#1A2230"), ColorUtil.dp(ctx, 12), ColorUtil.dp(ctx, 1), primary & 0x66FFFFFF));
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ColorUtil.dp(ctx, 150), ColorUtil.dp(ctx, 80));
+                    lp.rightMargin = ColorUtil.dp(ctx, 8);
+                    row.addView(slide, lp);
+                }
+                hsv.addView(row);
+                int pad2 = ColorUtil.dp(ctx, 12);
+                hsv.setPadding(pad2, ColorUtil.dp(ctx, 6), pad2, pad2);
+                ll.addView(hsv);
+                v = ll;
+                break;
+            }
+            case "LIST_VIEW": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.VERTICAL);
+                int bg = ColorUtil.parseSafe(w.prop("bgColor", "#11161F"), Color.parseColor("#11161F"));
+                ll.setBackground(ColorUtil.roundRect(bg, radius, ColorUtil.dp(ctx, 1), Color.parseColor("#26303D")));
+                int pad = ColorUtil.dp(ctx, 12);
+                ll.setPadding(pad, pad, pad, pad);
+                String title = w.prop("title", "");
+                if (!title.isEmpty()) {
+                    TextView t = new TextView(ctx);
+                    t.setText(title);
+                    t.setTextColor(Color.WHITE);
+                    t.setTextSize(15f);
+                    t.setTypeface(Typeface.DEFAULT_BOLD);
+                    ll.addView(t);
+                }
+                String[] items = w.prop("items", "Item One,Item Two,Item Three").split(",");
+                for (String item : items) {
+                    String label = item.trim();
+                    if (label.isEmpty()) continue;
+                    TextView rowTv = new TextView(ctx);
+                    rowTv.setText(label);
+                    rowTv.setTextColor(Color.parseColor("#E6EBF2"));
+                    rowTv.setTextSize(13f);
+                    rowTv.setPadding(ColorUtil.dp(ctx, 4), ColorUtil.dp(ctx, 9), ColorUtil.dp(ctx, 4), ColorUtil.dp(ctx, 9));
+                    ll.addView(rowTv);
+                }
+                v = ll;
+                break;
+            }
+            case "GRID_VIEW": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.VERTICAL);
+                int bg = ColorUtil.parseSafe(w.prop("bgColor", "#11161F"), Color.parseColor("#11161F"));
+                ll.setBackground(ColorUtil.roundRect(bg, radius, ColorUtil.dp(ctx, 1), Color.parseColor("#26303D")));
+                int pad = ColorUtil.dp(ctx, 12);
+                ll.setPadding(pad, pad, pad, pad);
+                String title = w.prop("title", "");
+                if (!title.isEmpty()) {
+                    TextView t = new TextView(ctx);
+                    t.setText(title);
+                    t.setTextColor(Color.WHITE);
+                    t.setTextSize(15f);
+                    t.setTypeface(Typeface.DEFAULT_BOLD);
+                    t.setPadding(0, 0, 0, ColorUtil.dp(ctx, 8));
+                    ll.addView(t);
+                }
+                int cols = (int) safeFloat(w.prop("columns", "3"), 3f);
+                if (cols < 1) cols = 3;
+                if (cols > 4) cols = 4;
+                String[] items = w.prop("items", "Food,Travel,Music").split(",");
+                for (int r = 0; r * cols < items.length; r++) {
+                    LinearLayout row = new LinearLayout(ctx);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    for (int c = 0; c < cols; c++) {
+                        int idx = r * cols + c;
+                        if (idx >= items.length) break;
+                        TextView cell = new TextView(ctx);
+                        cell.setText(items[idx].trim());
+                        cell.setGravity(Gravity.CENTER);
+                        cell.setTextColor(Color.WHITE);
+                        cell.setTextSize(12f);
+                        cell.setBackground(ColorUtil.roundRect(Color.parseColor("#1A2230"), ColorUtil.dp(ctx, 10), 0, 0));
+                        cell.setPadding(ColorUtil.dp(ctx, 6), ColorUtil.dp(ctx, 12), ColorUtil.dp(ctx, 6), ColorUtil.dp(ctx, 12));
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                        lp.setMargins(ColorUtil.dp(ctx, 3), ColorUtil.dp(ctx, 3), ColorUtil.dp(ctx, 3), ColorUtil.dp(ctx, 3));
+                        row.addView(cell, lp);
+                    }
+                    ll.addView(row);
+                }
+                v = ll;
+                break;
+            }
+            case "FORM": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.VERTICAL);
+                int bg = ColorUtil.parseSafe(w.prop("bgColor", "#11161F"), Color.parseColor("#11161F"));
+                ll.setBackground(ColorUtil.roundRect(bg, radius, ColorUtil.dp(ctx, 1), Color.parseColor("#26303D")));
+                int pad = ColorUtil.dp(ctx, 14);
+                ll.setPadding(pad, pad, pad, pad);
+                TextView t = new TextView(ctx);
+                t.setText(w.prop("title", "Form"));
+                t.setTextColor(Color.WHITE);
+                t.setTextSize(16f);
+                t.setTypeface(Typeface.DEFAULT_BOLD);
+                ll.addView(t);
+                String[] fields = w.prop("fields", "Name|TEXT,Email|EMAIL").split(",");
+                for (String f : fields) {
+                    String[] parts = f.split("\\|");
+                    String flabel = parts[0].trim();
+                    if (flabel.isEmpty()) continue;
+                    String ftype = parts.length > 1 ? parts[1].trim().toUpperCase() : "TEXT";
+                    TextView lab = new TextView(ctx);
+                    lab.setText(flabel);
+                    lab.setTextColor(Color.parseColor("#9AA4B2"));
+                    lab.setTextSize(11f);
+                    lab.setPadding(0, ColorUtil.dp(ctx, 8), 0, ColorUtil.dp(ctx, 2));
+                    ll.addView(lab);
+                    EditText et = new EditText(ctx);
+                    et.setHint(flabel);
+                    et.setHintTextColor(Color.parseColor("#7D8796"));
+                    et.setTextColor(textCol);
+                    et.setTextSize(13f);
+                    et.setSingleLine(true);
+                    if ("EMAIL".equals(ftype)) et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+                    else if ("PASSWORD".equals(ftype)) et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                    else if ("NUMBER".equals(ftype)) et.setInputType(InputType.TYPE_CLASS_NUMBER);
+                    et.setPadding(ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 8), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 8));
+                    et.setBackground(ColorUtil.roundRect(Color.parseColor("#13171E"), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 1), Color.parseColor("#2B3442")));
+                    et.setFocusable(interactive);
+                    et.setFocusableInTouchMode(interactive);
+                    ll.addView(et);
+                }
+                TextView btn = new TextView(ctx);
+                btn.setText(w.prop("buttonText", "Submit"));
+                btn.setGravity(Gravity.CENTER);
+                btn.setTextColor(Color.parseColor("#04120A"));
+                btn.setTypeface(Typeface.DEFAULT_BOLD);
+                btn.setTextSize(14f);
+                btn.setBackground(ColorUtil.roundRect(primary, ColorUtil.dp(ctx, 12), 0, 0));
+                btn.setPadding(0, ColorUtil.dp(ctx, 12), 0, ColorUtil.dp(ctx, 12));
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                blp.topMargin = ColorUtil.dp(ctx, 12);
+                ll.addView(btn, blp);
+                v = ll;
+                break;
+            }
+            case "LOGIN_FORM": {
+                LinearLayout ll = new LinearLayout(ctx);
+                ll.setOrientation(LinearLayout.VERTICAL);
+                int bg = ColorUtil.parseSafe(w.prop("bgColor", "#11161F"), Color.parseColor("#11161F"));
+                ll.setBackground(ColorUtil.roundRect(bg, radius, ColorUtil.dp(ctx, 1), Color.parseColor("#26303D")));
+                int pad = ColorUtil.dp(ctx, 14);
+                ll.setPadding(pad, pad, pad, pad);
+                TextView t = new TextView(ctx);
+                t.setText(w.prop("title", "Welcome Back"));
+                t.setTextColor(Color.WHITE);
+                t.setTextSize(17f);
+                t.setTypeface(Typeface.DEFAULT_BOLD);
+                t.setPadding(0, 0, 0, ColorUtil.dp(ctx, 10));
+                ll.addView(t);
+                EditText email = new EditText(ctx);
+                email.setHint("Email address");
+                email.setHintTextColor(Color.parseColor("#7D8796"));
+                email.setTextColor(textCol);
+                email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+                email.setPadding(ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 10));
+                email.setBackground(ColorUtil.roundRect(Color.parseColor("#13171E"), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 1), Color.parseColor("#2B3442")));
+                email.setFocusable(interactive);
+                email.setFocusableInTouchMode(interactive);
+                ll.addView(email);
+                EditText pass = new EditText(ctx);
+                pass.setHint("Password");
+                pass.setHintTextColor(Color.parseColor("#7D8796"));
+                pass.setTextColor(textCol);
+                pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                pass.setPadding(ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 10));
+                pass.setBackground(ColorUtil.roundRect(Color.parseColor("#13171E"), ColorUtil.dp(ctx, 10), ColorUtil.dp(ctx, 1), Color.parseColor("#2B3442")));
+                pass.setFocusable(interactive);
+                pass.setFocusableInTouchMode(interactive);
+                LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                plp.topMargin = ColorUtil.dp(ctx, 10);
+                ll.addView(pass, plp);
+                TextView btn = new TextView(ctx);
+                btn.setText(w.prop("buttonText", "Login"));
+                btn.setGravity(Gravity.CENTER);
+                btn.setTextColor(Color.parseColor("#04120A"));
+                btn.setTypeface(Typeface.DEFAULT_BOLD);
+                btn.setTextSize(14f);
+                btn.setBackground(ColorUtil.roundRect(primary, ColorUtil.dp(ctx, 12), 0, 0));
+                btn.setPadding(0, ColorUtil.dp(ctx, 12), 0, ColorUtil.dp(ctx, 12));
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                blp.topMargin = ColorUtil.dp(ctx, 12);
+                ll.addView(btn, blp);
+                v = ll;
+                break;
+            }
             case "CUSTOM_NAV": {
                 LinearLayout nav = new LinearLayout(ctx);
                 nav.setOrientation(LinearLayout.HORIZONTAL);

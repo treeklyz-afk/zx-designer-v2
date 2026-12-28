@@ -42,7 +42,8 @@ public final class ActionEditorDialog {
                 ZxActionSpec.CALL,
                 ZxActionSpec.SEND_EMAIL,
                 ZxActionSpec.GO_BACK,
-                ZxActionSpec.INTERNAL_ACTION
+                ZxActionSpec.INTERNAL_ACTION,
+                ZxActionSpec.TOGGLE_DRAWER
         };
 
         LinearLayout ll = new LinearLayout(ctx);

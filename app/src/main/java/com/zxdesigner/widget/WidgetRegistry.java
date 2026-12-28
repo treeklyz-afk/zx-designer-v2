@@ -47,6 +47,10 @@ public final class WidgetRegistry {
             new WidgetMeta("DIVIDER", CAT_BASIC, "Divider", "—", 300, 12, "#607D8B"),
             new WidgetMeta("PROGRESS", CAT_BASIC, "Progress", "▓▓", 200, 18, "#00FF87"),
             new WidgetMeta("SWITCH", CAT_BASIC, "Switch", "◐", 260, 44, "#00FF87"),
+            new WidgetMeta("CHECKBOX", CAT_BASIC, "Checkbox", "☑", 260, 44, "#00FF87"),
+            new WidgetMeta("RADIO", CAT_BASIC, "Radio", "◉", 260, 44, "#00E5FF"),
+            new WidgetMeta("SEEKBAR", CAT_BASIC, "SeekBar", "—●—", 280, 40, "#FFD740"),
+            new WidgetMeta("RATING", CAT_BASIC, "Rating", "★", 220, 44, "#FFAB40"),
 
             // CARDS (7)
             new WidgetMeta("BASIC_CARD", CAT_CARDS, "Basic Card", "▢", 300, 100, "#00FF87"),
@@ -56,14 +60,24 @@ public final class WidgetRegistry {
             new WidgetMeta("PRODUCT_CARD", CAT_CARDS, "Product Card", "◇", 300, 130, "#FFAB40"),
             new WidgetMeta("FEATURE_CARD", CAT_CARDS, "Feature Card", "✦", 160, 118, "#00FF87"),
             new WidgetMeta("CATEGORY_CARD", CAT_CARDS, "Category", "⊞", 150, 96, "#FF6E40"),
+            new WidgetMeta("CAROUSEL", CAT_CARDS, "Carousel", "▶▶", 320, 150, "#00E5FF"),
+            new WidgetMeta("LIST_VIEW", CAT_CARDS, "List View", "☰", 320, 180, "#90CAF9"),
+            new WidgetMeta("GRID_VIEW", CAT_CARDS, "Grid View", "▦", 320, 170, "#FF6E40"),
 
             // PREMIUM (6)
+            new WidgetMeta("HEADER", CAT_PREMIUM, "App Header", "▬", 328, 56, "#00FF87"),
+            new WidgetMeta("MENU_DRAWER", CAT_PREMIUM, "Side Menu", "☰", 300, 300, "#00E5FF"),
+            new WidgetMeta("BOTTOM_NAV", CAT_PREMIUM, "Bottom Nav", "▼", 328, 60, "#B388FF"),
+            new WidgetMeta("TABS", CAT_PREMIUM, "Tabs", "▭▭", 320, 130, "#FFD740"),
+            new WidgetMeta("SEARCH_BAR", CAT_PREMIUM, "Search Bar", "⌕", 320, 52, "#40C4FF"),
             new WidgetMeta("GRADIENT_BUTTON", CAT_PREMIUM, "Grad Btn", "◈", 260, 52, "#00FF87"),
             new WidgetMeta("ANIMATED_BUTTON", CAT_PREMIUM, "Anim Btn", "⚡", 220, 50, "#00E5FF"),
             new WidgetMeta("GLASS_CARD", CAT_PREMIUM, "Glass Card", "◇", 310, 112, "#B388FF"),
             new WidgetMeta("PREMIUM_BANNER", CAT_PREMIUM, "Pro Banner", "♛", 320, 144, "#FFD740"),
             new WidgetMeta("FLOATING_BUTTON", CAT_PREMIUM, "FAB", "＋", 58, 58, "#00FF87"),
             new WidgetMeta("CUSTOM_NAV", CAT_PREMIUM, "Custom Nav", "⋯", 328, 60, "#00E5FF"),
+            new WidgetMeta("FORM", CAT_PREMIUM, "Form", "▤", 320, 220, "#00FF87"),
+            new WidgetMeta("LOGIN_FORM", CAT_PREMIUM, "Login Form", "🔑", 320, 240, "#FFAB40"),
 
             // BACKEND (5)
             new WidgetMeta("FIREBASE_LOGIN", CAT_BACKEND, "FB Login", "🔥", 300, 118, "#FF9100"),
@@ -165,6 +179,89 @@ public final class WidgetRegistry {
             case "SWITCH":
                 w.setProp("text", "Enable option");
                 w.setProp("checked", "true");
+                break;
+            case "CHECKBOX":
+                w.setProp("text", "I agree to the terms");
+                w.setProp("checked", "false");
+                break;
+            case "RADIO":
+                w.setProp("text", "Option A");
+                w.setProp("checked", "false");
+                break;
+            case "SEEKBAR":
+                w.setProp("progress", "50");
+                w.setProp("max", "100");
+                break;
+            case "RATING":
+                w.setProp("rating", "4");
+                w.setProp("stars", "5");
+                break;
+            case "HEADER":
+                w.setProp("title", "ZX App");
+                w.setProp("subtitle", "Welcome back");
+                w.setProp("bgColor", "#0D2F20");
+                w.setProp("showMenu", "true");
+                w.setProp("radius", "14");
+                break;
+            case "MENU_DRAWER":
+                w.setProp("title", "Menu");
+                w.setProp("items", "Home,Profile,Settings,About");
+                w.setProp("bgColor", "#10141B");
+                w.setProp("accentColor", "#00FF87");
+                w.setProp("radius", "0");
+                break;
+            case "BOTTOM_NAV":
+                w.setProp("items", "Home,Search,Saved,Profile");
+                w.setProp("bgColor", "#12151B");
+                w.setProp("accentColor", "#00FF87");
+                w.setProp("radius", "16");
+                break;
+            case "TABS":
+                w.setProp("items", "Overview,Details,Reviews");
+                w.setProp("content", "Overview content goes here. Edit Tabs items to change sections.");
+                w.setProp("bgColor", "#12151B");
+                w.setProp("accentColor", "#00FF87");
+                w.setProp("radius", "14");
+                break;
+            case "SEARCH_BAR":
+                w.setProp("hint", "Search...");
+                w.setProp("targetText", "Type to filter the list below");
+                w.setProp("bgColor", "#12151B");
+                w.setProp("radius", "24");
+                break;
+            case "CAROUSEL":
+                w.setProp("title", "Featured");
+                w.setProp("items", "Sale 50% OFF,New Arrivals,Best Sellers");
+                w.setProp("autoSlide", "true");
+                w.setProp("intervalMs", "3000");
+                w.setProp("bgColor", "#10241A");
+                w.setProp("radius", "16");
+                break;
+            case "LIST_VIEW":
+                w.setProp("title", "Items");
+                w.setProp("items", "Item One,Item Two,Item Three,Item Four");
+                w.setProp("bgColor", "#11161F");
+                w.setProp("radius", "14");
+                break;
+            case "GRID_VIEW":
+                w.setProp("title", "Categories");
+                w.setProp("items", "Food,Travel,Music,Sports,Tech,Health");
+                w.setProp("columns", "3");
+                w.setProp("bgColor", "#11161F");
+                w.setProp("radius", "14");
+                break;
+            case "FORM":
+                w.setProp("title", "Contact Form");
+                w.setProp("fields", "Name|TEXT,Email|EMAIL,Message|TEXT");
+                w.setProp("buttonText", "Submit");
+                w.setProp("bgColor", "#11161F");
+                w.setProp("radius", "16");
+                break;
+            case "LOGIN_FORM":
+                w.setProp("title", "Welcome Back");
+                w.setProp("buttonText", "Login");
+                w.setProp("bgColor", "#11161F");
+                w.setProp("radius", "16");
                 break;
             case "PROGRESS":
                 w.setProp("progress", "65");

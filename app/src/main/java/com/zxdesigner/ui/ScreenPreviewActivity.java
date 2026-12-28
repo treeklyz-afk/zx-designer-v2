@@ -55,6 +55,8 @@ public class ScreenPreviewActivity extends BaseZxActivity {
     private final Deque<String> backStack = new ArrayDeque<>();
     private final StringBuilder consoleBuf = new StringBuilder();
     private boolean showConsole = false;
+    private boolean drawerOpen = false;
+    private View drawerPanelView = null;
 
     private FrameLayout stage;
     private LinearLayout screenStrip;
@@ -214,12 +216,23 @@ public class ScreenPreviewActivity extends BaseZxActivity {
 
         List<ZxWidgetSpec> sorted = new ArrayList<>(current.widgets);
         Collections.sort(sorted, (a, b) -> Integer.compare(a.zIndex, b.zIndex));
+        drawerOpen = false;
+        drawerPanelView = null;
         for (ZxWidgetSpec w : sorted) {
             if (!w.visible) continue;
             View v = WidgetViewFactory.build(this, w, theme, true);
             runtime.bindView(w, v);
 
-            if (v instanceof Switch) {
+            if ("MENU_DRAWER".equals(w.type)) {
+                drawerPanelView = v;
+                v.setVisibility(View.GONE);
+                v.setOnClickListener(clicked -> {
+                    int fired = runtime.executeEvent(current, "onClick:" + w.id);
+                    if (fired == 0 && w.action != null && !ZxActionSpec.NONE.equals(w.action.type)) {
+                        handleAction(w.action);
+                    }
+                });
+            } else if (v instanceof Switch) {
                 ((Switch) v).setOnCheckedChangeListener((btn, checked) -> {
                     runtime.executeEvent(current, "onSwitch:" + w.id);
                     runtime.executeEvent(current, "onClick:" + w.id);
@@ -238,6 +251,12 @@ public class ScreenPreviewActivity extends BaseZxActivity {
                     Math.max(16, Math.round(w.height * sy)));
             lp.leftMargin = Math.round(w.x * sx);
             lp.topMargin = Math.round(w.y * sy);
+            if ("MENU_DRAWER".equals(w.type)) {
+                lp.width = Math.round(300 * sx);
+                lp.height = Math.max(16, Math.round(w.height * sy));
+                lp.leftMargin = 0;
+                lp.topMargin = 0;
+            }
             phone.addView(v, lp);
         }
 
@@ -260,6 +279,10 @@ public class ScreenPreviewActivity extends BaseZxActivity {
     }
 
     private void handleAction(ZxActionSpec a) {
+        if (ZxActionSpec.TOGGLE_DRAWER.equals(a.type)) {
+            toggleDrawerPreview();
+            return;
+        }
         if (ZxActionSpec.OPEN_ACTIVITY.equals(a.type)) {
             ZxActivitySpec target = project.findActivityById(a.target);
             if (target != null && target.enabled) {
@@ -281,6 +304,19 @@ public class ScreenPreviewActivity extends BaseZxActivity {
             catch (Exception e) { Toast.makeText(this, "Cannot open URL: " + a.target, Toast.LENGTH_SHORT).show(); }
         } else {
             Toast.makeText(this, "Action: " + a.summary(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void toggleDrawerPreview() {
+        if (drawerPanelView == null) {
+            Toast.makeText(this, "No Side Menu on this screen — add one from the PREMIUM palette.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        drawerOpen = !drawerOpen;
+        drawerPanelView.setVisibility(drawerOpen ? View.VISIBLE : View.GONE);
+        drawerPanelView.bringToFront();
+        if (drawerOpen) {
+            appendLog("☰ Drawer opened (Side Menu)", false);
         }
     }
 

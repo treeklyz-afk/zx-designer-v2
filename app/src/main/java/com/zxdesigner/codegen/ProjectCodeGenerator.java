@@ -97,6 +97,44 @@ public final class ProjectCodeGenerator {
             // 4. Write safe launcher icon drawable XML (works on API 24+ with aapt2)
             writeText(new File(resDrawable, "zx_app_icon.xml"), buildIconDrawable(project.globalTheme.primaryColor));
 
+            // 4b. Convert bundled Lucide icon-pack SVGs into vector drawables used by
+            // generated HEADER/MENU/ICON widgets, so the APK ships real Material-style icons.
+            try {
+                // Guaranteed fallbacks so generated R.drawable references always resolve,
+                // even if an SVG has no <path> elements or the pack entry is missing.
+                writeText(new File(resDrawable, "zx_icon_menu.xml"), buildFallbackIconDrawable("menu"));
+                writeText(new File(resDrawable, "zx_icon_close.xml"), buildFallbackIconDrawable("close"));
+                writeText(new File(resDrawable, "zx_icon_search.xml"), buildFallbackIconDrawable("search"));
+                writeText(new File(resDrawable, "zx_icon_chevron_right.xml"), buildFallbackIconDrawable("chevron"));
+                if (ctx == null) throw new IllegalStateException("no context for icon pack");
+                com.zxdesigner.icons.IconPackManager iconMgr = new com.zxdesigner.icons.IconPackManager(ctx);
+                String menuXml = iconMgr.toVectorDrawableXml("svg/menu.svg", "#FFFFFF");
+                if (menuXml != null && menuXml.contains("<path")) writeText(new File(resDrawable, "zx_icon_menu.xml"), menuXml);
+                String closeXml = iconMgr.toVectorDrawableXml("svg/x.svg", "#FFFFFF");
+                if (closeXml != null && closeXml.contains("<path")) writeText(new File(resDrawable, "zx_icon_close.xml"), closeXml);
+                String searchXml = iconMgr.toVectorDrawableXml("svg/search.svg", "#9AA4B2");
+                if (searchXml != null && searchXml.contains("<path")) writeText(new File(resDrawable, "zx_icon_search.xml"), searchXml);
+                String chevXml = iconMgr.toVectorDrawableXml("svg/chevron-right.svg", "#00FF87");
+                if (chevXml != null && chevXml.contains("<path")) writeText(new File(resDrawable, "zx_icon_chevron_right.xml"), chevXml);
+                java.util.Set<String> iconFiles = new java.util.LinkedHashSet<>();
+                for (ZxActivitySpec a : project.activities) {
+                    if (a.widgets == null) continue;
+                    for (ZxWidgetSpec w : a.widgets) {
+                        String f = w.prop("iconPackFile", "");
+                        if (f != null && !f.trim().isEmpty()) iconFiles.add(f.trim());
+                    }
+                }
+                int iconIdx = 0;
+                for (String f : iconFiles) {
+                    String hex = "#00FF87";
+                    String xml = iconMgr.toVectorDrawableXml(f, hex);
+                    if (xml != null && xml.contains("<path")) {
+                        writeText(new File(resDrawable, "zx_icon_user_" + iconIdx + ".xml"), xml);
+                    }
+                    iconIdx++;
+                }
+            } catch (Exception ignored) {}
+
             // 5. Generate XML layout + pure Android SDK Java Activity for each enabled activity
             for (ZxActivitySpec act : active) {
                 String className = sanitizeClassName(act.name);
@@ -275,18 +313,37 @@ public final class ProjectCodeGenerator {
     private static String buildLayoutXml(ZxActivitySpec act, ZxThemeSpec theme) {
         String bg = safeHex(theme.backgroundColor, "#060608");
         return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
-                "<ScrollView xmlns:android=\"http://schemas.android.com/apk/res/android\"\n" +
+                "<FrameLayout xmlns:android=\"http://schemas.android.com/apk/res/android\"\n" +
                 "    android:layout_width=\"match_parent\"\n" +
                 "    android:layout_height=\"match_parent\"\n" +
-                "    android:fillViewport=\"true\"\n" +
                 "    android:background=\"" + bg + "\">\n" +
-                "    <LinearLayout\n" +
-                "        android:id=\"@+id/zx_root\"\n" +
+                "    <ScrollView\n" +
                 "        android:layout_width=\"match_parent\"\n" +
-                "        android:layout_height=\"wrap_content\"\n" +
+                "        android:layout_height=\"match_parent\"\n" +
+                "        android:fillViewport=\"true\">\n" +
+                "        <LinearLayout\n" +
+                "            android:id=\"@+id/zx_root\"\n" +
+                "            android:layout_width=\"match_parent\"\n" +
+                "            android:layout_height=\"wrap_content\"\n" +
+                "            android:orientation=\"vertical\"\n" +
+                "            android:padding=\"16dp\" />\n" +
+                "    </ScrollView>\n" +
+                "    <LinearLayout\n" +
+                "        android:id=\"@+id/zx_drawer_panel\"\n" +
+                "        android:layout_width=\"300dp\"\n" +
+                "        android:layout_height=\"match_parent\"\n" +
+                "        android:layout_gravity=\"start\"\n" +
                 "        android:orientation=\"vertical\"\n" +
+                "        android:visibility=\"gone\"\n" +
+                "        android:background=\"#10141B\"\n" +
                 "        android:padding=\"16dp\" />\n" +
-                "</ScrollView>\n";
+                "    <View\n" +
+                "        android:id=\"@+id/zx_drawer_scrim\"\n" +
+                "        android:layout_width=\"match_parent\"\n" +
+                "        android:layout_height=\"match_parent\"\n" +
+                "        android:background=\"#AA000000\"\n" +
+                "        android:visibility=\"gone\" />\n" +
+                "</FrameLayout>\n";
     }
 
     private static String buildActivityJava(String pkg, String cls, String layoutName,
@@ -317,8 +374,31 @@ public final class ProjectCodeGenerator {
         sb.append("import android.text.InputType;\n");
         sb.append("import android.view.ViewGroup;\n");
         sb.append("import android.graphics.BitmapFactory;\n");
+        sb.append("import android.os.Handler;\n");
+        sb.append("import android.os.Looper;\n");
+        sb.append("import android.text.Editable;\n");
+        sb.append("import android.text.TextWatcher;\n");
+        sb.append("import android.widget.FrameLayout;\n");
+        sb.append("import android.widget.HorizontalScrollView;\n");
+        sb.append("import android.widget.ImageButton;\n");
+        sb.append("import android.widget.ScrollView;\n");
+        sb.append("import android.widget.Spinner;\n");
+        sb.append("import android.widget.ArrayAdapter;\n");
+        sb.append("import java.io.BufferedReader;\n");
+        sb.append("import java.io.InputStreamReader;\n");
+        sb.append("import java.net.HttpURLConnection;\n");
+        sb.append("import java.net.URL;\n");
         sb.append("import java.io.File;\n\n");
         sb.append("public class ").append(cls).append(" extends Activity {\n");
+        sb.append("    private boolean zxDrawerOpen = false;\n");
+        sb.append("    private void zxToggleDrawer() {\n");
+        sb.append("        View panel = findViewById(R.id.zx_drawer_panel);\n");
+        sb.append("        View scrim = findViewById(R.id.zx_drawer_scrim);\n");
+        sb.append("        if (panel == null) return;\n");
+        sb.append("        zxDrawerOpen = !zxDrawerOpen;\n");
+        sb.append("        panel.setVisibility(zxDrawerOpen ? View.VISIBLE : View.GONE);\n");
+        sb.append("        if (scrim != null) { scrim.setVisibility(zxDrawerOpen ? View.VISIBLE : View.GONE); scrim.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { if (zxDrawerOpen) zxToggleDrawer(); } }); }\n");
+        sb.append("    }\n");
         sb.append("    @Override\n");
         sb.append("    protected void onCreate(Bundle savedInstanceState) {\n");
         sb.append("        super.onCreate(savedInstanceState);\n");
@@ -336,7 +416,599 @@ public final class ProjectCodeGenerator {
             ZxWidgetSpec w = act.widgets.get(i);
             String var = "w" + i;
             String wtype = w.type != null ? w.type : "TEXT";
-            if ("BUTTON".equals(wtype) || "GRADIENT_BUTTON".equals(wtype) || "ANIMATED_BUTTON".equals(wtype) || "FLOATING_BUTTON".equals(wtype)) {
+            if ("HEADER".equals(wtype)) {
+                String hTitle = escapeJava(w.prop("title", w.label));
+                String hSub = escapeJava(w.prop("subtitle", ""));
+                String hBg = safeHex(w.prop("bgColor", "#0D2F20"), "#0D2F20");
+                sb.append("        { LinearLayout ").append(var).append(" = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append(".setOrientation(LinearLayout.HORIZONTAL);\n");
+                sb.append("        ").append(var).append(".setGravity(Gravity.CENTER_VERTICAL);\n");
+                sb.append("        ").append(var).append(".setPadding((int)(10*d), (int)(8*d), (int)(14*d), (int)(8*d));\n");
+                sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"").append(hBg).append("\"));\n");
+                sb.append("        ").append(var).append("Bg.setCornerRadius(14 * d);\n");
+                sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
+                if ("true".equalsIgnoreCase(w.prop("showMenu", "true"))) {
+                    sb.append("        ImageButton ").append(var).append("Menu = new ImageButton(this);\n");
+                    sb.append("        ").append(var).append("Menu.setImageResource(R.drawable.zx_icon_menu);\n");
+                    sb.append("        ").append(var).append("Menu.setBackgroundColor(Color.TRANSPARENT);\n");
+                    sb.append("        LinearLayout.LayoutParams ").append(var).append("MenuLp = new LinearLayout.LayoutParams((int)(44*d), (int)(44*d));\n");
+                    sb.append("        ").append(var).append(".addView(").append(var).append("Menu, ").append(var).append("MenuLp);\n");
+                    sb.append("        ").append(var).append("Menu.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { zxToggleDrawer();");
+                    if (w.action != null && !ZxActionSpec.NONE.equals(w.action.type) && !ZxActionSpec.TOGGLE_DRAWER.equals(w.action.type)) {
+                        appendActionBody(sb, " ", w.action, project);
+                    }
+                    sb.append(" } });\n");
+                }
+                sb.append("        LinearLayout ").append(var).append("Col = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append("Col.setOrientation(LinearLayout.VERTICAL);\n");
+                sb.append("        TextView ").append(var).append("Title = new TextView(this);\n");
+                sb.append("        ").append(var).append("Title.setText(\"").append(hTitle).append("\");\n");
+                sb.append("        ").append(var).append("Title.setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append("Title.setTextSize(17f);\n");
+                sb.append("        ").append(var).append("Title.setTypeface(Typeface.DEFAULT_BOLD);\n");
+                sb.append("        ").append(var).append("Col.addView(").append(var).append("Title);\n");
+                if (!hSub.isEmpty()) {
+                    sb.append("        TextView ").append(var).append("Sub = new TextView(this);\n");
+                    sb.append("        ").append(var).append("Sub.setText(\"").append(hSub).append("\");\n");
+                    sb.append("        ").append(var).append("Sub.setTextColor(Color.parseColor(\"#B9C4D6\"));\n");
+                    sb.append("        ").append(var).append("Sub.setTextSize(12f);\n");
+                    sb.append("        ").append(var).append("Col.addView(").append(var).append("Sub);\n");
+                }
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("ColLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);\n");
+                sb.append("        ").append(var).append("ColLp.leftMargin = (int)(8*d);\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Col, ").append(var).append("ColLp);\n");
+                appendActionJava(sb, var + "Title", w.action, project);
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int)(58*d));\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, 0, 0, (int)(10*d));\n");
+                appendActionJava(sb, var, w.action, project);
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("MENU_DRAWER".equals(wtype)) {
+                String mTitle = escapeJava(w.prop("title", "Menu"));
+                String mBg = safeHex(w.prop("bgColor", "#10141B"), "#10141B");
+                String mAccent = safeHex(w.prop("accentColor", theme.primaryColor), "#00FF87");
+                String[] mItems = splitItems(w.prop("items", "Home,Profile,Settings,About"));
+                sb.append("        { LinearLayout zxPanel = findViewById(R.id.zx_drawer_panel);\n");
+                sb.append("        if (zxPanel != null) {\n");
+                sb.append("        zxPanel.setBackgroundColor(Color.parseColor(\"").append(mBg).append("\"));\n");
+                sb.append("        LinearLayout zxHead = new LinearLayout(this); zxHead.setOrientation(LinearLayout.HORIZONTAL); zxHead.setGravity(Gravity.CENTER_VERTICAL);\n");
+                sb.append("        TextView zxPanelTitle = new TextView(this); zxPanelTitle.setText(\"").append(mTitle).append("\"); zxPanelTitle.setTextColor(Color.parseColor(\"").append(mAccent).append("\")); zxPanelTitle.setTextSize(20f); zxPanelTitle.setTypeface(Typeface.DEFAULT_BOLD);\n");
+                sb.append("        zxHead.addView(zxPanelTitle, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));\n");
+                sb.append("        ImageButton zxClose = new ImageButton(this); zxClose.setImageResource(R.drawable.zx_icon_close); zxClose.setBackgroundColor(Color.TRANSPARENT);\n");
+                sb.append("        zxClose.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { zxToggleDrawer(); } });\n");
+                sb.append("        zxHead.addView(zxClose, new LinearLayout.LayoutParams((int)(40*d), (int)(40*d)));\n");
+                sb.append("        zxPanel.addView(zxHead);\n");
+                appendActionJava(sb, "zxPanelTitle", w.action, project);
+                for (int mi = 0; mi < mItems.length; mi++) {
+                    String item = mItems[mi];
+                    String itVar = var + "Item" + mi;
+                    sb.append("        TextView ").append(itVar).append(" = new TextView(this);\n");
+                    sb.append("        ").append(itVar).append(".setText(\"").append(escapeJava(item)).append("\");\n");
+                    sb.append("        ").append(itVar).append(".setTextColor(Color.WHITE);\n");
+                    sb.append("        ").append(itVar).append(".setTextSize(15f);\n");
+                    sb.append("        ").append(itVar).append(".setPadding((int)(12*d), (int)(14*d), (int)(12*d), (int)(14*d));\n");
+                    sb.append("        ").append(itVar).append(".setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {\n");
+                    ZxActivitySpec tgt = findActivityForMenuItem(project, item);
+                    if (tgt != null && !tgt.id.equals(act.id)) {
+                        sb.append("            startActivity(new Intent(v.getContext(), ").append(sanitizeClassName(tgt.name)).append(".class));\n");
+                    } else if (tgt != null) {
+                        sb.append("            Toast.makeText(v.getContext(), \"You are already on ").append(escapeJava(item)).append("\", Toast.LENGTH_SHORT).show();\n");
+                    } else {
+                        sb.append("            Toast.makeText(v.getContext(), \"").append(escapeJava(item)).append(" - screen not created yet\", Toast.LENGTH_LONG).show();\n");
+                    }
+                    sb.append("            if (zxDrawerOpen) zxToggleDrawer();\n");
+                    sb.append("        } });\n");
+                    sb.append("        zxPanel.addView(").append(itVar).append(");\n");
+                    sb.append("        View ").append(itVar).append("Div = new View(this); ").append(itVar).append("Div.setBackgroundColor(Color.parseColor(\"#232B36\"));\n");
+                    sb.append("        zxPanel.addView(").append(itVar).append("Div, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int)d));\n");
+                }
+                sb.append("        } }\n\n");
+            } else if ("SEARCH_BAR".equals(wtype)) {
+                String sHint = escapeJava(w.prop("hint", "Search..."));
+                String sTarget = escapeJava(w.prop("targetText", "Type to filter"));
+                String sBg = safeHex(w.prop("bgColor", "#12151B"), "#12151B");
+                sb.append("        { LinearLayout ").append(var).append(" = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append(".setOrientation(LinearLayout.VERTICAL);\n");
+                sb.append("        LinearLayout ").append(var).append("Row = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append("Row.setOrientation(LinearLayout.HORIZONTAL);\n");
+                sb.append("        ").append(var).append("Row.setGravity(Gravity.CENTER_VERTICAL);\n");
+                sb.append("        ").append(var).append("Row.setPadding((int)(12*d), (int)(4*d), (int)(12*d), (int)(4*d));\n");
+                sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"").append(sBg).append("\"));\n");
+                sb.append("        ").append(var).append("Bg.setCornerRadius(24 * d);\n");
+                sb.append("        ").append(var).append("Bg.setStroke((int)d, Color.parseColor(\"#2B3442\"));\n");
+                sb.append("        ").append(var).append("Row.setBackground(").append(var).append("Bg);\n");
+                sb.append("        ImageView ").append(var).append("Icon = new ImageView(this);\n");
+                sb.append("        ").append(var).append("Icon.setImageResource(R.drawable.zx_icon_search);\n");
+                sb.append("        ").append(var).append("Row.addView(").append(var).append("Icon, new LinearLayout.LayoutParams((int)(20*d), (int)(20*d)));\n");
+                sb.append("        EditText ").append(var).append("Input = new EditText(this);\n");
+                sb.append("        ").append(var).append("Input.setHint(\"").append(sHint).append("\");\n");
+                sb.append("        ").append(var).append("Input.setHintTextColor(Color.parseColor(\"#808B9A\"));\n");
+                sb.append("        ").append(var).append("Input.setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append("Input.setBackgroundColor(Color.TRANSPARENT);\n");
+                sb.append("        ").append(var).append("Input.setSingleLine(true);\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("InputLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);\n");
+                sb.append("        ").append(var).append("InputLp.leftMargin = (int)(8*d);\n");
+                sb.append("        ").append(var).append("Row.addView(").append(var).append("Input, ").append(var).append("InputLp);\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Row);\n");
+                sb.append("        TextView ").append(var).append("Status = new TextView(this);\n");
+                sb.append("        ").append(var).append("Status.setText(\"").append(sTarget).append("\");\n");
+                sb.append("        ").append(var).append("Status.setTextColor(Color.parseColor(\"#9AA4B2\"));\n");
+                sb.append("        ").append(var).append("Status.setTextSize(12f);\n");
+                sb.append("        ").append(var).append("Status.setPadding((int)(14*d), (int)(6*d), (int)(14*d), 0);\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Status);\n");
+                sb.append("        ").append(var).append("Input.addTextChangedListener(new TextWatcher() {\n");
+                sb.append("            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}\n");
+                sb.append("            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {}\n");
+                sb.append("            @Override public void afterTextChanged(Editable e) { String q = e.toString().trim(); ").append(var).append("Status.setText(q.isEmpty() ? \"").append(sTarget).append("\" : \"Searching for: \" + q); }\n");
+                sb.append("        });\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("CAROUSEL".equals(wtype)) {
+                String cTitle = escapeJava(w.prop("title", ""));
+                String cBg = safeHex(w.prop("bgColor", "#10241A"), "#10241A");
+                String[] cItems = splitItems(w.prop("items", "Sale 50% OFF,New Arrivals,Best Sellers"));
+                boolean cAuto = "true".equalsIgnoreCase(w.prop("autoSlide", "true"));
+                int cInterval = safeInt(w.prop("intervalMs", "3000"), 3000);
+                if (cInterval < 800) cInterval = 3000;
+                sb.append("        { LinearLayout ").append(var).append(" = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append(".setOrientation(LinearLayout.VERTICAL);\n");
+                if (!cTitle.isEmpty()) {
+                    sb.append("        TextView ").append(var).append("Title = new TextView(this);\n");
+                    sb.append("        ").append(var).append("Title.setText(\"").append(cTitle).append("\");\n");
+                    sb.append("        ").append(var).append("Title.setTextColor(Color.WHITE);\n");
+                    sb.append("        ").append(var).append("Title.setTextSize(16f);\n");
+                    sb.append("        ").append(var).append("Title.setTypeface(Typeface.DEFAULT_BOLD);\n");
+                    sb.append("        ").append(var).append(".setPadding(0, 0, 0, (int)(8*d));\n");
+                    sb.append("        ").append(var).append(".addView(").append(var).append("Title);\n");
+                }
+                sb.append("        HorizontalScrollView ").append(var).append("Scroll = new HorizontalScrollView(this);\n");
+                sb.append("        ").append(var).append("Scroll.setHorizontalScrollBarEnabled(false);\n");
+                sb.append("        LinearLayout ").append(var).append("Row = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append("Row.setOrientation(LinearLayout.HORIZONTAL);\n");
+                for (int ci = 0; ci < cItems.length; ci++) {
+                    String itVar = var + "Slide" + ci;
+                    sb.append("        TextView ").append(itVar).append(" = new TextView(this);\n");
+                    sb.append("        ").append(itVar).append(".setText(\"").append(escapeJava(cItems[ci])).append("\");\n");
+                    sb.append("        ").append(itVar).append(".setGravity(Gravity.CENTER);\n");
+                    sb.append("        ").append(itVar).append(".setTextColor(Color.WHITE);\n");
+                    sb.append("        ").append(itVar).append(".setTextSize(16f);\n");
+                    sb.append("        ").append(itVar).append(".setTypeface(Typeface.DEFAULT_BOLD);\n");
+                    sb.append("        ").append(itVar).append(".setPadding((int)(16*d), (int)(16*d), (int)(16*d), (int)(16*d));\n");
+                    sb.append("        GradientDrawable ").append(itVar).append("Bg = new GradientDrawable();\n");
+                    sb.append("        ").append(itVar).append("Bg.setColor(Color.parseColor(\"").append(cBg).append("\"));\n");
+                    sb.append("        ").append(itVar).append("Bg.setCornerRadius(16 * d);\n");
+                    sb.append("        ").append(itVar).append("Bg.setStroke((int)d, Color.parseColor(\"#00FF87\"));\n");
+                    sb.append("        ").append(itVar).append(".setBackground(").append(itVar).append("Bg);\n");
+                    sb.append("        ").append(itVar).append(".setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {\n");
+                    if (w.action != null && !ZxActionSpec.NONE.equals(w.action.type)) {
+                        appendActionBody(sb, "            ", w.action, project);
+                    } else {
+                        sb.append("            Toast.makeText(v.getContext(), \"").append(escapeJava(cItems[ci])).append("\", Toast.LENGTH_SHORT).show();\n");
+                    }
+                    sb.append("        } });\n");
+                    sb.append("        LinearLayout.LayoutParams ").append(itVar).append("Lp = new LinearLayout.LayoutParams((int)(250*d), (int)(110*d));\n");
+                    sb.append("        ").append(itVar).append("Lp.rightMargin = (int)(10*d);\n");
+                    sb.append("        ").append(var).append("Row.addView(").append(itVar).append(", ").append(itVar).append("Lp);\n");
+                }
+                sb.append("        ").append(var).append("Scroll.addView(").append(var).append("Row);\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Scroll);\n");
+                if (cAuto && cItems.length > 1) {
+                    sb.append("        final Handler ").append(var).append("Handler = new Handler(Looper.getMainLooper());\n");
+                    sb.append("        final int[] zxSlideIdx = new int[]{0};\n");
+                    sb.append("        ").append(var).append("Handler.postDelayed(new Runnable() { @Override public void run() { zxSlideIdx[0] = (zxSlideIdx[0] + 1) % ").append(Math.max(1, cItems.length)).append("; ").append(var).append("Scroll.smoothScrollTo(zxSlideIdx[0] * (int)(260*d), 0); ").append(var).append("Handler.postDelayed(this, ").append(cInterval).append("); } }, ").append(cInterval).append(");\n");
+                }
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("TABS".equals(wtype)) {
+                String tContent = escapeJava(w.prop("content", ""));
+                String tBg = safeHex(w.prop("bgColor", "#12151B"), "#12151B");
+                String tAccent = safeHex(w.prop("accentColor", theme.primaryColor), "#00FF87");
+                String[] tItems = splitItems(w.prop("items", "Overview,Details,Reviews"));
+                sb.append("        { LinearLayout ").append(var).append(" = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append(".setOrientation(LinearLayout.VERTICAL);\n");
+                sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"").append(tBg).append("\"));\n");
+                sb.append("        ").append(var).append("Bg.setCornerRadius(14 * d);\n");
+                sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
+                sb.append("        LinearLayout ").append(var).append("TabRow = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append("TabRow.setOrientation(LinearLayout.HORIZONTAL);\n");
+                sb.append("        TextView ").append(var).append("Content = new TextView(this);\n");
+                sb.append("        ").append(var).append("Content.setText(\"").append(tContent).append("\");\n");
+                sb.append("        ").append(var).append("Content.setTextColor(Color.parseColor(\"#C2CAD6\"));\n");
+                sb.append("        ").append(var).append("Content.setTextSize(13f);\n");
+                sb.append("        ").append(var).append("Content.setPadding((int)(14*d), (int)(12*d), (int)(14*d), (int)(14*d));\n");
+                sb.append("        TextView[] ").append(var).append("Tabs = new TextView[").append(Math.max(1, tItems.length)).append("];\n");
+                for (int ti = 0; ti < tItems.length; ti++) {
+                    String tabVar = var + "Tab" + ti;
+                    sb.append("        TextView ").append(tabVar).append(" = new TextView(this);\n");
+                    sb.append("        ").append(tabVar).append(".setText(\"").append(escapeJava(tItems[ti])).append("\");\n");
+                    sb.append("        ").append(tabVar).append(".setGravity(Gravity.CENTER);\n");
+                    sb.append("        ").append(tabVar).append(".setTextSize(13f);\n");
+                    sb.append("        ").append(tabVar).append(".setTypeface(").append(ti == 0 ? "Typeface.DEFAULT_BOLD" : "Typeface.DEFAULT").append(");\n");
+                    sb.append("        ").append(tabVar).append(".setTextColor(Color.parseColor(\"").append(ti == 0 ? tAccent : "#8A94A6").append("\"));\n");
+                    sb.append("        ").append(tabVar).append(".setPadding((int)(10*d), (int)(12*d), (int)(10*d), (int)(12*d));\n");
+                    sb.append("        ").append(var).append("Tabs[").append(ti).append("] = ").append(tabVar).append(";\n");
+                    sb.append("        ").append(tabVar).append(".setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { for (int k = 0; k < ").append(var).append("Tabs.length; k++) { ").append(var).append("Tabs[k].setTextColor(Color.parseColor(\"#8A94A6\")); ").append(var).append("Tabs[k].setTypeface(Typeface.DEFAULT); } ").append(tabVar).append(".setTextColor(Color.parseColor(\"").append(tAccent).append("\")); ").append(tabVar).append(".setTypeface(Typeface.DEFAULT_BOLD); ").append(var).append("Content.setText(\"").append(escapeJava(tItems[ti])).append("\\n").append(tContent).append("\"); } });\n");
+                    sb.append("        ").append(var).append("TabRow.addView(").append(tabVar).append(", new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));\n");
+                }
+                sb.append("        ").append(var).append(".addView(").append(var).append("TabRow);\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Content);\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("LIST_VIEW".equals(wtype)) {
+                String lTitle = escapeJava(w.prop("title", ""));
+                String lBg = safeHex(w.prop("bgColor", "#11161F"), "#11161F");
+                String[] lItems = splitItems(w.prop("items", "Item One,Item Two,Item Three"));
+                sb.append("        { LinearLayout ").append(var).append(" = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append(".setOrientation(LinearLayout.VERTICAL);\n");
+                sb.append("        ").append(var).append(".setPadding((int)(14*d), (int)(12*d), (int)(14*d), (int)(12*d));\n");
+                sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"").append(lBg).append("\"));\n");
+                sb.append("        ").append(var).append("Bg.setCornerRadius(14 * d);\n");
+                sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
+                if (!lTitle.isEmpty()) {
+                    sb.append("        TextView ").append(var).append("Title = new TextView(this);\n");
+                    sb.append("        ").append(var).append("Title.setText(\"").append(lTitle).append("\");\n");
+                    sb.append("        ").append(var).append("Title.setTextColor(Color.WHITE);\n");
+                    sb.append("        ").append(var).append("Title.setTextSize(16f);\n");
+                    sb.append("        ").append(var).append("Title.setTypeface(Typeface.DEFAULT_BOLD);\n");
+                    sb.append("        ").append(var).append("Title.setPadding(0, 0, 0, (int)(8*d));\n");
+                    sb.append("        ").append(var).append(".addView(").append(var).append("Title);\n");
+                }
+                for (int li = 0; li < lItems.length; li++) {
+                    String rowVar = var + "Row" + li;
+                    sb.append("        TextView ").append(rowVar).append(" = new TextView(this);\n");
+                    sb.append("        ").append(rowVar).append(".setText(\"").append(escapeJava(lItems[li])).append("\");\n");
+                    sb.append("        ").append(rowVar).append(".setTextColor(Color.WHITE);\n");
+                    sb.append("        ").append(rowVar).append(".setTextSize(14f);\n");
+                    sb.append("        ").append(rowVar).append(".setPadding((int)(6*d), (int)(12*d), (int)(6*d), (int)(12*d));\n");
+                    sb.append("        ").append(rowVar).append(".setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {\n");
+                    if (w.action != null && !ZxActionSpec.NONE.equals(w.action.type)) {
+                        appendActionBody(sb, "            ", w.action, project);
+                    } else {
+                        ZxActivitySpec tgt = findActivityForMenuItem(project, lItems[li]);
+                        if (tgt != null && !tgt.id.equals(act.id)) {
+                            sb.append("            startActivity(new Intent(v.getContext(), ").append(sanitizeClassName(tgt.name)).append(".class));\n");
+                        } else {
+                            sb.append("            Toast.makeText(v.getContext(), \"").append(escapeJava(lItems[li])).append("\", Toast.LENGTH_SHORT).show();\n");
+                        }
+                    }
+                    sb.append("        } });\n");
+                    sb.append("        ").append(var).append(".addView(").append(rowVar).append(");\n");
+                    if (li < lItems.length - 1) {
+                        sb.append("        View ").append(rowVar).append("Div = new View(this); ").append(rowVar).append("Div.setBackgroundColor(Color.parseColor(\"#232B36\"));\n");
+                        sb.append("        ").append(var).append(".addView(").append(rowVar).append("Div, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int)d));\n");
+                    }
+                }
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("GRID_VIEW".equals(wtype)) {
+                String gTitle = escapeJava(w.prop("title", ""));
+                String gBg = safeHex(w.prop("bgColor", "#11161F"), "#11161F");
+                String[] gItems = splitItems(w.prop("items", "Food,Travel,Music,Sports,Tech,Health"));
+                int gCols = safeInt(w.prop("columns", "3"), 3);
+                if (gCols < 1) gCols = 3;
+                if (gCols > 4) gCols = 4;
+                sb.append("        { LinearLayout ").append(var).append(" = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append(".setOrientation(LinearLayout.VERTICAL);\n");
+                sb.append("        ").append(var).append(".setPadding((int)(14*d), (int)(12*d), (int)(14*d), (int)(12*d));\n");
+                sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"").append(gBg).append("\"));\n");
+                sb.append("        ").append(var).append("Bg.setCornerRadius(14 * d);\n");
+                sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
+                if (!gTitle.isEmpty()) {
+                    sb.append("        TextView ").append(var).append("Title = new TextView(this);\n");
+                    sb.append("        ").append(var).append("Title.setText(\"").append(gTitle).append("\");\n");
+                    sb.append("        ").append(var).append("Title.setTextColor(Color.WHITE);\n");
+                    sb.append("        ").append(var).append("Title.setTextSize(16f);\n");
+                    sb.append("        ").append(var).append("Title.setTypeface(Typeface.DEFAULT_BOLD);\n");
+                    sb.append("        ").append(var).append("Title.setPadding(0, 0, 0, (int)(8*d));\n");
+                    sb.append("        ").append(var).append(".addView(").append(var).append("Title);\n");
+                }
+                int gRows = (int) Math.ceil(gItems.length / (double) gCols);
+                for (int gr = 0; gr < gRows; gr++) {
+                    String rowVar = var + "GridRow" + gr;
+                    sb.append("        LinearLayout ").append(rowVar).append(" = new LinearLayout(this);\n");
+                    sb.append("        ").append(rowVar).append(".setOrientation(LinearLayout.HORIZONTAL);\n");
+                    for (int gc = 0; gc < gCols; gc++) {
+                        int gi = gr * gCols + gc;
+                        if (gi >= gItems.length) break;
+                        String cellVar = var + "Cell" + gi;
+                        sb.append("        TextView ").append(cellVar).append(" = new TextView(this);\n");
+                        sb.append("        ").append(cellVar).append(".setText(\"").append(escapeJava(gItems[gi])).append("\");\n");
+                        sb.append("        ").append(cellVar).append(".setGravity(Gravity.CENTER);\n");
+                        sb.append("        ").append(cellVar).append(".setTextColor(Color.WHITE);\n");
+                        sb.append("        ").append(cellVar).append(".setTextSize(13f);\n");
+                        sb.append("        ").append(cellVar).append(".setPadding((int)(8*d), (int)(16*d), (int)(8*d), (int)(16*d));\n");
+                        sb.append("        GradientDrawable ").append(cellVar).append("Bg = new GradientDrawable();\n");
+                        sb.append("        ").append(cellVar).append("Bg.setColor(Color.parseColor(\"#1A2230\"));\n");
+                        sb.append("        ").append(cellVar).append("Bg.setCornerRadius(12 * d);\n");
+                        sb.append("        ").append(cellVar).append(".setBackground(").append(cellVar).append("Bg);\n");
+                        sb.append("        ").append(cellVar).append(".setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {\n");
+                        if (w.action != null && !ZxActionSpec.NONE.equals(w.action.type)) {
+                            appendActionBody(sb, "            ", w.action, project);
+                        } else {
+                            ZxActivitySpec tgt = findActivityForMenuItem(project, gItems[gi]);
+                            if (tgt != null && !tgt.id.equals(act.id)) {
+                                sb.append("            startActivity(new Intent(v.getContext(), ").append(sanitizeClassName(tgt.name)).append(".class));\n");
+                            } else {
+                                sb.append("            Toast.makeText(v.getContext(), \"").append(escapeJava(gItems[gi])).append("\", Toast.LENGTH_SHORT).show();\n");
+                            }
+                        }
+                        sb.append("        } });\n");
+                        sb.append("        LinearLayout.LayoutParams ").append(cellVar).append("Lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);\n");
+                        sb.append("        ").append(cellVar).append("Lp.setMargins((int)(4*d), (int)(4*d), (int)(4*d), (int)(4*d));\n");
+                        sb.append("        ").append(rowVar).append(".addView(").append(cellVar).append(", ").append(cellVar).append("Lp);\n");
+                    }
+                    sb.append("        ").append(var).append(".addView(").append(rowVar).append(");\n");
+                }
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("BOTTOM_NAV".equals(wtype) || "CUSTOM_NAV".equals(wtype)) {
+                String nBg = safeHex(w.prop("bgColor", "#12151B"), "#12151B");
+                String nAccent = safeHex(w.prop("accentColor", theme.primaryColor), "#00FF87");
+                String[] nItems = splitItems(w.prop("items", "Home,Search,Saved,Profile"));
+                sb.append("        { LinearLayout ").append(var).append(" = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append(".setOrientation(LinearLayout.HORIZONTAL);\n");
+                sb.append("        ").append(var).append(".setPadding((int)(6*d), (int)(8*d), (int)(6*d), (int)(8*d));\n");
+                sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"").append(nBg).append("\"));\n");
+                sb.append("        ").append(var).append("Bg.setCornerRadius(16 * d);\n");
+                sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
+                sb.append("        TextView[] ").append(var).append("NavTabs = new TextView[").append(Math.max(1, nItems.length)).append("];\n");
+                for (int ni = 0; ni < nItems.length; ni++) {
+                    String tabVar = var + "Nav" + ni;
+                    sb.append("        TextView ").append(tabVar).append(" = new TextView(this);\n");
+                    sb.append("        ").append(tabVar).append(".setText(\"").append(escapeJava(nItems[ni])).append("\");\n");
+                    sb.append("        ").append(tabVar).append(".setGravity(Gravity.CENTER);\n");
+                    sb.append("        ").append(tabVar).append(".setTextSize(12f);\n");
+                    sb.append("        ").append(tabVar).append(".setTypeface(").append(ni == 0 ? "Typeface.DEFAULT_BOLD" : "Typeface.DEFAULT").append(");\n");
+                    sb.append("        ").append(tabVar).append(".setTextColor(Color.parseColor(\"").append(ni == 0 ? nAccent : "#8A94A6").append("\"));\n");
+                    sb.append("        ").append(tabVar).append(".setPadding((int)(8*d), (int)(10*d), (int)(8*d), (int)(10*d));\n");
+                    sb.append("        ").append(var).append("NavTabs[").append(ni).append("] = ").append(tabVar).append(";\n");
+                    sb.append("        ").append(tabVar).append(".setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { for (int k = 0; k < ").append(var).append("NavTabs.length; k++) { ").append(var).append("NavTabs[k].setTextColor(Color.parseColor(\"#8A94A6\")); ").append(var).append("NavTabs[k].setTypeface(Typeface.DEFAULT); } ").append(tabVar).append(".setTextColor(Color.parseColor(\"").append(nAccent).append("\")); ").append(tabVar).append(".setTypeface(Typeface.DEFAULT_BOLD);\n");
+                    if (w.action != null && !ZxActionSpec.NONE.equals(w.action.type) && ZxActionSpec.OPEN_ACTIVITY.equals(w.action.type)) {
+                        appendActionBody(sb, "            ", w.action, project);
+                    } else {
+                        ZxActivitySpec tgt = findActivityForMenuItem(project, nItems[ni]);
+                        if (tgt != null && !tgt.id.equals(act.id)) {
+                            sb.append("            startActivity(new Intent(v.getContext(), ").append(sanitizeClassName(tgt.name)).append(".class));\n");
+                        } else if (tgt != null) {
+                            sb.append("            Toast.makeText(v.getContext(), \"").append(escapeJava(nItems[ni])).append(" - current screen\", Toast.LENGTH_SHORT).show();\n");
+                        } else {
+                            sb.append("            Toast.makeText(v.getContext(), \"").append(escapeJava(nItems[ni])).append("\", Toast.LENGTH_SHORT).show();\n");
+                        }
+                    }
+                    sb.append("        } });\n");
+                    sb.append("        ").append(var).append(".addView(").append(tabVar).append(", new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));\n");
+                }
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int)(58*d));\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("FORM".equals(wtype)) {
+                String fTitle = escapeJava(w.prop("title", "Form"));
+                String fBtn = escapeJava(w.prop("buttonText", "Submit"));
+                String fBg = safeHex(w.prop("bgColor", "#11161F"), "#11161F");
+                String[] fFieldsRaw = splitItems(w.prop("fields", "Name|TEXT,Email|EMAIL,Message|TEXT"));
+                sb.append("        { LinearLayout ").append(var).append(" = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append(".setOrientation(LinearLayout.VERTICAL);\n");
+                sb.append("        ").append(var).append(".setPadding((int)(16*d), (int)(14*d), (int)(16*d), (int)(14*d));\n");
+                sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"").append(fBg).append("\"));\n");
+                sb.append("        ").append(var).append("Bg.setCornerRadius(16 * d);\n");
+                sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
+                sb.append("        TextView ").append(var).append("Title = new TextView(this);\n");
+                sb.append("        ").append(var).append("Title.setText(\"").append(fTitle).append("\");\n");
+                sb.append("        ").append(var).append("Title.setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append("Title.setTextSize(17f);\n");
+                sb.append("        ").append(var).append("Title.setTypeface(Typeface.DEFAULT_BOLD);\n");
+                sb.append("        ").append(var).append("Title.setPadding(0, 0, 0, (int)(10*d));\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Title);\n");
+                sb.append("        EditText[] ").append(var).append("Fields = new EditText[").append(Math.max(1, fFieldsRaw.length)).append("];\n");
+                sb.append("        String[] zxLabels").append(var).append(" = new String[]{");
+                for (int fi = 0; fi < fFieldsRaw.length; fi++) {
+                    String[] parts = fFieldsRaw[fi].split("\\|");
+                    if (fi > 0) sb.append(", ");
+                    sb.append("\"").append(escapeJava(parts[0].trim())).append("\"");
+                }
+                sb.append("};\n");
+                sb.append("        String[] zxTypes").append(var).append(" = new String[]{");
+                for (int fi = 0; fi < fFieldsRaw.length; fi++) {
+                    String[] parts = fFieldsRaw[fi].split("\\|");
+                    String ft = parts.length > 1 ? parts[1].trim().toUpperCase() : "TEXT";
+                    if (fi > 0) sb.append(", ");
+                    sb.append("\"").append(escapeJava(ft)).append("\"");
+                }
+                sb.append("};\n");
+                for (int fi = 0; fi < fFieldsRaw.length; fi++) {
+                    String[] parts = fFieldsRaw[fi].split("\\|");
+                    String flabel = parts[0].trim();
+                    String ftype = parts.length > 1 ? parts[1].trim().toUpperCase() : "TEXT";
+                    String fv = var + "Field" + fi;
+                    sb.append("        TextView ").append(fv).append("Label = new TextView(this);\n");
+                    sb.append("        ").append(fv).append("Label.setText(\"").append(escapeJava(flabel)).append("\");\n");
+                    sb.append("        ").append(fv).append("Label.setTextColor(Color.parseColor(\"#9AA4B2\"));\n");
+                    sb.append("        ").append(fv).append("Label.setTextSize(12f);\n");
+                    sb.append("        ").append(var).append(".addView(").append(fv).append("Label);\n");
+                    sb.append("        EditText ").append(fv).append(" = new EditText(this);\n");
+                    sb.append("        ").append(fv).append(".setHint(\"").append(escapeJava(flabel)).append("\");\n");
+                    sb.append("        ").append(fv).append(".setHintTextColor(Color.parseColor(\"#808B9A\"));\n");
+                    sb.append("        ").append(fv).append(".setTextColor(Color.WHITE);\n");
+                    if ("EMAIL".equals(ftype)) sb.append("        ").append(fv).append(".setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);\n");
+                    else if ("PASSWORD".equals(ftype)) sb.append("        ").append(fv).append(".setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);\n");
+                    else if ("NUMBER".equals(ftype)) sb.append("        ").append(fv).append(".setInputType(InputType.TYPE_CLASS_NUMBER);\n");
+                    sb.append("        ").append(fv).append(".setPadding((int)(12*d), (int)(10*d), (int)(12*d), (int)(10*d));\n");
+                    sb.append("        GradientDrawable ").append(fv).append("Bg = new GradientDrawable();\n");
+                    sb.append("        ").append(fv).append("Bg.setColor(Color.parseColor(\"#13171E\"));\n");
+                    sb.append("        ").append(fv).append("Bg.setCornerRadius(12 * d);\n");
+                    sb.append("        ").append(fv).append("Bg.setStroke((int)d, Color.parseColor(\"#2B3442\"));\n");
+                    sb.append("        ").append(fv).append(".setBackground(").append(fv).append("Bg);\n");
+                    sb.append("        ").append(var).append("Fields[").append(fi).append("] = ").append(fv).append(";\n");
+                    sb.append("        LinearLayout.LayoutParams ").append(fv).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                    sb.append("        ").append(fv).append("Lp.setMargins(0, (int)(4*d), 0, (int)(10*d));\n");
+                    sb.append("        ").append(var).append(".addView(").append(fv).append(", ").append(fv).append("Lp);\n");
+                }
+                sb.append("        Button ").append(var).append("Submit = new Button(this);\n");
+                sb.append("        ").append(var).append("Submit.setText(\"").append(fBtn).append("\");\n");
+                sb.append("        ").append(var).append("Submit.setAllCaps(false);\n");
+                sb.append("        ").append(var).append("Submit.setTextColor(Color.parseColor(\"#04120A\"));\n");
+                sb.append("        GradientDrawable ").append(var).append("SubmitBg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("SubmitBg.setColor(Color.parseColor(\"").append(safeHex(theme.primaryColor, "#00FF87")).append("\"));\n");
+                sb.append("        ").append(var).append("SubmitBg.setCornerRadius(12 * d);\n");
+                sb.append("        ").append(var).append("Submit.setBackground(").append(var).append("SubmitBg);\n");
+                sb.append("        ").append(var).append("Submit.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { boolean ok = true; StringBuilder summary = new StringBuilder(); for (int fi = 0; fi < ").append(var).append("Fields.length; fi++) { String val = ").append(var).append("Fields[fi].getText().toString().trim(); if (val.isEmpty()) { ").append(var).append("Fields[fi].setError(zxLabels").append(var).append("[fi] + \" is required\"); ok = false; } else if (\"EMAIL\".equals(zxTypes").append(var).append("[fi]) && !val.contains(\"@\")) { ").append(var).append("Fields[fi].setError(\"Enter a valid email\"); ok = false; } else { ").append(var).append("Fields[fi].setError(null); if (summary.length() > 0) summary.append(\", \"); summary.append(zxLabels").append(var).append("[fi]).append(\": \").append(val); } } if (ok) {\n");
+                if (w.action != null && !ZxActionSpec.NONE.equals(w.action.type)) {
+                    appendActionBody(sb, "            ", w.action, project);
+                }
+                sb.append("            Toast.makeText(v.getContext(), \"✓ \" + summary.toString(), Toast.LENGTH_LONG).show(); } } });\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("SubmitLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int)(50*d));\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Submit, ").append(var).append("SubmitLp);\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("LOGIN_FORM".equals(wtype)) {
+                String lfTitle = escapeJava(w.prop("title", "Welcome Back"));
+                String lfBtn = escapeJava(w.prop("buttonText", "Login"));
+                String lfBg = safeHex(w.prop("bgColor", "#11161F"), "#11161F");
+                sb.append("        { LinearLayout ").append(var).append(" = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append(".setOrientation(LinearLayout.VERTICAL);\n");
+                sb.append("        ").append(var).append(".setPadding((int)(16*d), (int)(14*d), (int)(16*d), (int)(14*d));\n");
+                sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"").append(lfBg).append("\"));\n");
+                sb.append("        ").append(var).append("Bg.setCornerRadius(16 * d);\n");
+                sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
+                sb.append("        TextView ").append(var).append("Title = new TextView(this);\n");
+                sb.append("        ").append(var).append("Title.setText(\"").append(lfTitle).append("\");\n");
+                sb.append("        ").append(var).append("Title.setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append("Title.setTextSize(19f);\n");
+                sb.append("        ").append(var).append("Title.setTypeface(Typeface.DEFAULT_BOLD);\n");
+                sb.append("        ").append(var).append("Title.setPadding(0, 0, 0, (int)(12*d));\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Title);\n");
+                sb.append("        EditText ").append(var).append("Email = new EditText(this);\n");
+                sb.append("        ").append(var).append("Email.setHint(\"Email address\");\n");
+                sb.append("        ").append(var).append("Email.setHintTextColor(Color.parseColor(\"#808B9A\"));\n");
+                sb.append("        ").append(var).append("Email.setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append("Email.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);\n");
+                sb.append("        ").append(var).append("Email.setPadding((int)(12*d), (int)(10*d), (int)(12*d), (int)(10*d));\n");
+                sb.append("        GradientDrawable ").append(var).append("EmailBg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("EmailBg.setColor(Color.parseColor(\"#13171E\"));\n");
+                sb.append("        ").append(var).append("EmailBg.setCornerRadius(12 * d);\n");
+                sb.append("        ").append(var).append("EmailBg.setStroke((int)d, Color.parseColor(\"#2B3442\"));\n");
+                sb.append("        ").append(var).append("Email.setBackground(").append(var).append("EmailBg);\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Email, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));\n");
+                sb.append("        EditText ").append(var).append("Pass = new EditText(this);\n");
+                sb.append("        ").append(var).append("Pass.setHint(\"Password (min 6 characters)\");\n");
+                sb.append("        ").append(var).append("Pass.setHintTextColor(Color.parseColor(\"#808B9A\"));\n");
+                sb.append("        ").append(var).append("Pass.setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append("Pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);\n");
+                sb.append("        ").append(var).append("Pass.setPadding((int)(12*d), (int)(10*d), (int)(12*d), (int)(10*d));\n");
+                sb.append("        GradientDrawable ").append(var).append("PassBg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("PassBg.setColor(Color.parseColor(\"#13171E\"));\n");
+                sb.append("        ").append(var).append("PassBg.setCornerRadius(12 * d);\n");
+                sb.append("        ").append(var).append("PassBg.setStroke((int)d, Color.parseColor(\"#2B3442\"));\n");
+                sb.append("        ").append(var).append("Pass.setBackground(").append(var).append("PassBg);\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("PassLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                sb.append("        ").append(var).append("PassLp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Pass, ").append(var).append("PassLp);\n");
+                sb.append("        Button ").append(var).append("Btn = new Button(this);\n");
+                sb.append("        ").append(var).append("Btn.setText(\"").append(lfBtn).append("\");\n");
+                sb.append("        ").append(var).append("Btn.setAllCaps(false);\n");
+                sb.append("        ").append(var).append("Btn.setTextColor(Color.parseColor(\"#04120A\"));\n");
+                sb.append("        GradientDrawable ").append(var).append("BtnBg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("BtnBg.setColor(Color.parseColor(\"").append(safeHex(theme.primaryColor, "#00FF87")).append("\"));\n");
+                sb.append("        ").append(var).append("BtnBg.setCornerRadius(12 * d);\n");
+                sb.append("        ").append(var).append("Btn.setBackground(").append(var).append("BtnBg);\n");
+                sb.append("        ").append(var).append("Btn.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { String em = ").append(var).append("Email.getText().toString().trim(); String pw = ").append(var).append("Pass.getText().toString(); boolean ok = true; if (em.isEmpty() || !em.contains(\"@\")) { ").append(var).append("Email.setError(\"Enter a valid email\"); ok = false; } else ").append(var).append("Email.setError(null); if (pw.length() < 6) { ").append(var).append("Pass.setError(\"Password must be at least 6 characters\"); ok = false; } else ").append(var).append("Pass.setError(null); if (ok) {\n");
+                if (w.action != null && !ZxActionSpec.NONE.equals(w.action.type)) {
+                    appendActionBody(sb, "            ", w.action, project);
+                } else {
+                    ZxActivitySpec home = findActivityByNameFragment(project, "home");
+                    if (home == null) home = findActivityByNameFragment(project, "dashboard");
+                    if (home != null && !home.id.equals(act.id)) {
+                        sb.append("            startActivity(new Intent(v.getContext(), ").append(sanitizeClassName(home.name)).append(".class));\n");
+                    }
+                }
+                sb.append("            Toast.makeText(v.getContext(), \"✓ Welcome! Logged in as \" + em, Toast.LENGTH_LONG).show(); } } });\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("BtnLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (int)(50*d));\n");
+                sb.append("        ").append(var).append("BtnLp.setMargins(0, (int)(14*d), 0, 0);\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Btn, ").append(var).append("BtnLp);\n");
+                sb.append("        TextView ").append(var).append("Forgot = new TextView(this);\n");
+                sb.append("        ").append(var).append("Forgot.setText(\"Forgot password?\");\n");
+                sb.append("        ").append(var).append("Forgot.setTextColor(Color.parseColor(\"#00E5FF\"));\n");
+                sb.append("        ").append(var).append("Forgot.setTextSize(13f);\n");
+                sb.append("        ").append(var).append("Forgot.setGravity(Gravity.CENTER);\n");
+                sb.append("        ").append(var).append("Forgot.setPadding(0, (int)(10*d), 0, 0);\n");
+                sb.append("        ").append(var).append("Forgot.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { Toast.makeText(v.getContext(), \"Password reset link sent to your email\", Toast.LENGTH_SHORT).show(); } });\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Forgot);\n");
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("FLOATING_BUTTON".equals(wtype)) {
+                String fabTxt = escapeJava(w.prop("iconName", "+"));
+                if (fabTxt.isEmpty()) fabTxt = "+";
+                String fabBg = safeHex(w.prop("bgColor", theme.primaryColor), "#00FF87");
+                String fabTc = safeHex(w.prop("textColor", "#04120A"), "#04120A");
+                sb.append("        { Button ").append(var).append(" = new Button(this);\n");
+                sb.append("        ").append(var).append(".setText(\"").append(fabTxt).append("\");\n");
+                sb.append("        ").append(var).append(".setTextSize(22f);\n");
+                sb.append("        ").append(var).append(".setTypeface(Typeface.DEFAULT_BOLD);\n");
+                sb.append("        ").append(var).append(".setTextColor(Color.parseColor(\"").append(fabTc).append("\"));\n");
+                sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"").append(fabBg).append("\"));\n");
+                sb.append("        ").append(var).append("Bg.setCornerRadius(29 * d);\n");
+                sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
+                sb.append("        ").append(var).append(".setElevation(6 * d);\n");
+                appendActionJava(sb, var, w.action, project);
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams((int)(58*d), (int)(58*d));\n");
+                sb.append("        ").append(var).append("Lp.gravity = Gravity.END;\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("API_DATA".equals(wtype)) {
+                String aTitle = escapeJava(w.prop("title", w.label));
+                String aSub = escapeJava(w.prop("subtitle", ""));
+                String aBg = safeHex(w.prop("bgColor", "#101A24"), "#101A24");
+                String aUrl = escapeJava(w.prop("url", "https://jsonplaceholder.typicode.com/posts/1"));
+                sb.append("        { LinearLayout ").append(var).append(" = new LinearLayout(this);\n");
+                sb.append("        ").append(var).append(".setOrientation(LinearLayout.VERTICAL);\n");
+                sb.append("        ").append(var).append(".setPadding((int)(16*d), (int)(14*d), (int)(16*d), (int)(14*d));\n");
+                sb.append("        GradientDrawable ").append(var).append("Bg = new GradientDrawable();\n");
+                sb.append("        ").append(var).append("Bg.setColor(Color.parseColor(\"").append(aBg).append("\"));\n");
+                sb.append("        ").append(var).append("Bg.setCornerRadius(14 * d);\n");
+                sb.append("        ").append(var).append("Bg.setStroke((int)d, Color.parseColor(\"#40C4FF\"));\n");
+                sb.append("        ").append(var).append(".setBackground(").append(var).append("Bg);\n");
+                sb.append("        TextView ").append(var).append("T = new TextView(this);\n");
+                sb.append("        ").append(var).append("T.setText(\"").append(aTitle).append("\");\n");
+                sb.append("        ").append(var).append("T.setTextColor(Color.WHITE);\n");
+                sb.append("        ").append(var).append("T.setTextSize(16f);\n");
+                sb.append("        ").append(var).append("T.setTypeface(Typeface.DEFAULT_BOLD);\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("T);\n");
+                if (!aSub.isEmpty()) {
+                    sb.append("        TextView ").append(var).append("S = new TextView(this);\n");
+                    sb.append("        ").append(var).append("S.setText(\"").append(aSub).append("\");\n");
+                    sb.append("        ").append(var).append("S.setTextColor(Color.parseColor(\"#9AA4B2\"));\n");
+                    sb.append("        ").append(var).append("S.setTextSize(12f);\n");
+                    sb.append("        ").append(var).append(".addView(").append(var).append("S);\n");
+                }
+                sb.append("        TextView ").append(var).append("Out = new TextView(this);\n");
+                sb.append("        ").append(var).append("Out.setText(\"Loading...\");\n");
+                sb.append("        ").append(var).append("Out.setTextColor(Color.parseColor(\"#40C4FF\"));\n");
+                sb.append("        ").append(var).append("Out.setTextSize(12f);\n");
+                sb.append("        ").append(var).append("Out.setPadding(0, (int)(8*d), 0, 0);\n");
+                sb.append("        ").append(var).append(".addView(").append(var).append("Out);\n");
+                sb.append("        final String zxApiUrl = \"").append(aUrl).append("\";\n");
+                sb.append("        final TextView zxOutView = ").append(var).append("Out;\n");
+                sb.append("        new Thread(new Runnable() { @Override public void run() { String result; try { HttpURLConnection conn = (HttpURLConnection) new URL(zxApiUrl).openConnection(); conn.setConnectTimeout(8000); conn.setReadTimeout(8000); conn.setRequestProperty(\"Accept\", \"application/json\"); BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream())); StringBuilder b = new StringBuilder(); String line; while ((line = br.readLine()) != null && b.length() < 600) b.append(line); br.close(); result = b.toString(); } catch (Exception e) { result = \"API error: \" + e.getMessage(); } final String fr = result; runOnUiThread(new Runnable() { @Override public void run() { zxOutView.setText(fr); } }); } }).start();\n");
+                appendActionJava(sb, var, w.action, project);
+                sb.append("        LinearLayout.LayoutParams ").append(var).append("Lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);\n");
+                sb.append("        ").append(var).append("Lp.setMargins(0, (int)(10*d), 0, 0);\n");
+                sb.append("        root.addView(").append(var).append(", ").append(var).append("Lp); }\n\n");
+            } else if ("BUTTON".equals(wtype) || "GRADIENT_BUTTON".equals(wtype) || "ANIMATED_BUTTON".equals(wtype)) {
                 String txt = escapeJava(w.prop("text", w.label));
                 String bgCol = safeHex(w.prop("bgColor", w.prop("gradientStart", theme.primaryColor)), "#00FF87");
                 String tc = safeHex(w.prop("textColor", "#04120A"), "#04120A");
@@ -519,34 +1191,99 @@ public final class ProjectCodeGenerator {
         if (action == null || action.type == null || ZxActionSpec.NONE.equals(action.type)) return;
         sb.append("        ").append(var).append(".setOnClickListener(new View.OnClickListener() {\n");
         sb.append("            @Override public void onClick(View v) {\n");
+        appendActionBody(sb, "                ", action, project);
+        sb.append("            }\n        });\n");
+    }
+
+    private static void appendActionBody(StringBuilder sb, String ind, ZxActionSpec action, ZxProject project) {
+        if (action == null || action.type == null || ZxActionSpec.NONE.equals(action.type)) return;
         if (ZxActionSpec.OPEN_ACTIVITY.equals(action.type)) {
             ZxActivitySpec target = project.findActivityById(action.target);
             if (target != null && target.enabled && target.included) {
-                sb.append("                startActivity(new Intent(").append("v.getContext(), ")
+                sb.append(ind).append("startActivity(new Intent(v.getContext(), ")
                         .append(sanitizeClassName(target.name)).append(".class));\n");
             } else {
-                sb.append("                Toast.makeText(v.getContext(), \"Target screen not enabled\", Toast.LENGTH_SHORT).show();\n");
+                sb.append(ind).append("Toast.makeText(v.getContext(), \"Target screen not enabled\", Toast.LENGTH_SHORT).show();\n");
             }
         } else if (ZxActionSpec.OPEN_URL.equals(action.type) && !action.target.isEmpty()) {
-            sb.append("                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"")
+            sb.append(ind).append("try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(\"")
                     .append(escapeJava(action.target)).append("\")));\n");
+            sb.append(ind).append("} catch (Exception e) { Toast.makeText(v.getContext(), \"Cannot open link\", Toast.LENGTH_SHORT).show(); }\n");
+        } else if (ZxActionSpec.TOGGLE_DRAWER.equals(action.type)) {
+            sb.append(ind).append("zxToggleDrawer();\n");
+        } else if (ZxActionSpec.OPEN_EXTERNAL_APP.equals(action.type) && !action.target.isEmpty()) {
+            sb.append(ind).append("{ Intent li = getPackageManager().getLaunchIntentForPackage(\"")
+                    .append(escapeJava(action.target)).append("\"); if (li != null) startActivity(li); else Toast.makeText(v.getContext(), \"App not installed: ")
+                    .append(escapeJava(action.target)).append("\", Toast.LENGTH_SHORT).show(); }\n");
+        } else if (ZxActionSpec.OPEN_LOGIN.equals(action.type) || ZxActionSpec.OPEN_PROFILE.equals(action.type)) {
+            String frag = ZxActionSpec.OPEN_LOGIN.equals(action.type) ? "login" : "profile";
+            String label = ZxActionSpec.OPEN_LOGIN.equals(action.type) ? "Login" : "Profile";
+            ZxActivitySpec t = findActivityByNameFragment(project, frag);
+            if (t != null) {
+                sb.append(ind).append("startActivity(new Intent(v.getContext(), ").append(sanitizeClassName(t.name)).append(".class));\n");
+            } else {
+                sb.append(ind).append("Toast.makeText(v.getContext(), \"").append(label).append(" screen not found - create one and it will connect automatically\", Toast.LENGTH_LONG).show();\n");
+            }
         } else if (ZxActionSpec.GO_BACK.equals(action.type)) {
-            sb.append("                finish();\n");
+            sb.append(ind).append("finish();\n");
         } else if (ZxActionSpec.SHARE.equals(action.type)) {
-            sb.append("                Intent s = new Intent(Intent.ACTION_SEND); s.setType(\"text/plain\"); s.putExtra(Intent.EXTRA_TEXT, \"")
+            sb.append(ind).append("Intent s = new Intent(Intent.ACTION_SEND); s.setType(\"text/plain\"); s.putExtra(Intent.EXTRA_TEXT, \"")
                     .append(escapeJava(action.target.isEmpty() ? project.appName : action.target))
                     .append("\"); startActivity(Intent.createChooser(s, \"Share\"));\n");
         } else if (ZxActionSpec.CALL.equals(action.type)) {
-            sb.append("                startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(\"tel:")
-                    .append(escapeJava(action.target)).append("\")));\n");
+            sb.append(ind).append("try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse(\"tel:")
+                    .append(escapeJava(action.target)).append("\"))); } catch (Exception e) { Toast.makeText(v.getContext(), \"Cannot place call\", Toast.LENGTH_SHORT).show(); }\n");
         } else if (ZxActionSpec.SEND_EMAIL.equals(action.type)) {
-            sb.append("                startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse(\"mailto:")
-                    .append(escapeJava(action.target)).append("\")));\n");
+            sb.append(ind).append("try { startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse(\"mailto:")
+                    .append(escapeJava(action.target)).append("\"))); } catch (Exception e) { Toast.makeText(v.getContext(), \"No email app found\", Toast.LENGTH_SHORT).show(); }\n");
+        } else if (ZxActionSpec.INTERNAL_ACTION.equals(action.type)) {
+            sb.append(ind).append("Toast.makeText(v.getContext(), \"")
+                    .append(escapeJava(action.target.isEmpty() ? action.summary() : action.target))
+                    .append("\", Toast.LENGTH_SHORT).show();\n");
         } else {
-            sb.append("                Toast.makeText(v.getContext(), \"Action: ")
+            sb.append(ind).append("Toast.makeText(v.getContext(), \"Action: ")
                     .append(escapeJava(action.summary())).append("\", Toast.LENGTH_SHORT).show();\n");
         }
-        sb.append("            }\n        });\n");
+    }
+
+    private static ZxActivitySpec findActivityByNameFragment(ZxProject project, String fragment) {
+        if (project == null || fragment == null) return null;
+        for (ZxActivitySpec a : project.activities) {
+            if (!a.enabled || !a.included) continue;
+            if (sanitizeClassName(a.name).toLowerCase().contains(fragment.toLowerCase())) return a;
+        }
+        return null;
+    }
+
+    private static ZxActivitySpec findActivityForMenuItem(ZxProject project, String item) {
+        if (project == null || item == null) return null;
+        String clean = item.trim().replaceAll("[^a-zA-Z0-9]", "").toLowerCase();
+        if (clean.isEmpty()) return null;
+        for (ZxActivitySpec a : project.activities) {
+            if (!a.enabled || !a.included) continue;
+            String cn = sanitizeClassName(a.name).replaceAll("[^a-zA-Z0-9]", "").toLowerCase();
+            String dn = a.displayTitle != null ? a.displayTitle.replaceAll("[^a-zA-Z0-9]", "").toLowerCase() : "";
+            if (cn.equals(clean) || dn.equals(clean) || cn.contains(clean) || clean.contains(cn)) return a;
+        }
+        return null;
+    }
+
+    private static int iconDrawableIndex(ZxProject project, String file) {
+        if (project == null || file == null || file.trim().isEmpty()) return -1;
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+        for (ZxActivitySpec a : project.activities) {
+            if (a.widgets == null) continue;
+            for (ZxWidgetSpec w : a.widgets) {
+                String f = w.prop("iconPackFile", "");
+                if (f != null && !f.trim().isEmpty()) seen.add(f.trim());
+            }
+        }
+        int i = 0;
+        for (String f : seen) {
+            if (f.equals(file.trim())) return i;
+            i++;
+        }
+        return -1;
     }
 
     private static String buildAppGradle(String pkg, ZxProject p) {
@@ -576,6 +1313,35 @@ public final class ProjectCodeGenerator {
         }
         sb.append("}\n");
         return sb.toString();
+    }
+
+    private static String buildFallbackIconDrawable(String kind) {
+        String pathData;
+        if ("menu".equals(kind)) {
+            pathData = "M3,6 L21,6 M3,12 L21,12 M3,18 L21,18";
+        } else if ("close".equals(kind)) {
+            pathData = "M6,6 L18,18 M18,6 L6,18";
+        } else if ("search".equals(kind)) {
+            pathData = "M11,4 a7,7 0 1,0 0.001,0 M16,16 L21,21";
+        } else {
+            pathData = "M9,5 L16,12 L9,19";
+        }
+        return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" +
+                "<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"\n" +
+                "    android:width=\"24dp\" android:height=\"24dp\" android:viewportWidth=\"24\" android:viewportHeight=\"24\">\n" +
+                "    <path android:pathData=\"" + pathData + "\" android:strokeColor=\"#FFFFFF\" android:strokeWidth=\"2\" android:strokeLineCap=\"round\" android:strokeLineJoin=\"round\" android:fillColor=\"#00000000\" />\n" +
+                "</vector>\n";
+    }
+
+    private static String[] splitItems(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return new String[0];
+        String[] parts = raw.split(",");
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String part : parts) {
+            String t = part.trim();
+            if (!t.isEmpty()) out.add(t);
+        }
+        return out.toArray(new String[0]);
     }
 
     public static String sanitizePackage(String pkg) {

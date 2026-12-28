@@ -318,6 +318,7 @@ public class CanvasDesignerActivity extends BaseZxActivity {
             w.setProp("text", pw.name);
             w.zIndex = activity.widgets.size();
             activity.widgets.add(w);
+            autoConnectMenuWidgets(w);
             selectedIds.clear();
             selectedIds.add(w.id);
             save();
@@ -392,10 +393,78 @@ public class CanvasDesignerActivity extends BaseZxActivity {
         ZxWidgetSpec w = WidgetRegistry.instantiate(type, x, y);
         w.zIndex = activity.widgets.size();
         activity.widgets.add(w);
+        autoConnectMenuWidgets(w);
         selectedIds.clear();
         selectedIds.add(w.id);
         save();
         renderCanvas();
+    }
+
+    /**
+     * Auto-connect: HEADER auto-creates a Side Menu (MENU_DRAWER) on the same screen
+     * and wires its ☰ button to TOGGLE_DRAWER. MENU_DRAWER auto-creates a HEADER if
+     * none exists. Menu items auto-fill from the project's screen names so navigation
+     * links work without manual setup.
+     */
+    private void autoConnectMenuWidgets(ZxWidgetSpec added) {
+        if (added == null) return;
+        if ("HEADER".equals(added.type)) {
+            added.setProp("showMenu", "true");
+            if (added.action == null) added.action = new com.zxdesigner.model.ZxActionSpec();
+            added.action.type = com.zxdesigner.model.ZxActionSpec.TOGGLE_DRAWER;
+            ZxWidgetSpec drawer = findWidgetOfType("MENU_DRAWER");
+            if (drawer == null) {
+                ZxWidgetSpec d = WidgetRegistry.instantiate("MENU_DRAWER", 8, 90);
+                d.label = "Side Menu";
+                d.zIndex = activity.widgets.size();
+                String items = buildMenuItemsFromScreens();
+                if (!items.isEmpty()) d.setProp("items", items);
+                activity.widgets.add(d);
+                Toast.makeText(this, "☰ Header + Side Menu auto-connected! Tap ☰ in preview to open the drawer.", Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(this, "☰ Header connected to existing Side Menu.", Toast.LENGTH_SHORT).show();
+            }
+        } else if ("MENU_DRAWER".equals(added.type)) {
+            String items = buildMenuItemsFromScreens();
+            if (!items.isEmpty()) added.setProp("items", items);
+            ZxWidgetSpec header = findWidgetOfType("HEADER");
+            if (header == null) {
+                ZxWidgetSpec h = WidgetRegistry.instantiate("HEADER", 16, 16);
+                h.label = "App Header";
+                h.zIndex = activity.widgets.size();
+                h.setProp("showMenu", "true");
+                if (h.action == null) h.action = new com.zxdesigner.model.ZxActionSpec();
+                h.action.type = com.zxdesigner.model.ZxActionSpec.TOGGLE_DRAWER;
+                activity.widgets.add(h);
+                Toast.makeText(this, "☰ Header auto-added & connected to this Side Menu!", Toast.LENGTH_LONG).show();
+            } else {
+                header.setProp("showMenu", "true");
+                if (header.action == null) header.action = new com.zxdesigner.model.ZxActionSpec();
+                header.action.type = com.zxdesigner.model.ZxActionSpec.TOGGLE_DRAWER;
+                Toast.makeText(this, "Side Menu connected to your Header ☰ button.", Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    private ZxWidgetSpec findWidgetOfType(String type) {
+        for (ZxWidgetSpec w : activity.widgets) {
+            if (type.equals(w.type)) return w;
+        }
+        return null;
+    }
+
+    private String buildMenuItemsFromScreens() {
+        StringBuilder sb = new StringBuilder();
+        for (ZxActivitySpec a : project.activities) {
+            if (!a.enabled || !a.included) continue;
+            String name = a.displayTitle != null && !a.displayTitle.trim().isEmpty()
+                    ? a.displayTitle.trim() : a.name;
+            if (name == null || name.trim().isEmpty()) continue;
+            if (sb.length() > 0) sb.append(",");
+            sb.append(name.trim());
+            if (sb.toString().split(",").length >= 8) break;
+        }
+        return sb.toString();
     }
 
     private void renderCanvas() {

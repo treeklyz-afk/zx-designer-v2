@@ -14,6 +14,8 @@ public class ZxActionSpec implements Serializable {
     public static final String SEND_EMAIL = "SEND_EMAIL";
     public static final String GO_BACK = "GO_BACK";
     public static final String INTERNAL_ACTION = "INTERNAL_ACTION";
+    /** Opens/closes the DrawerLayout created by a MENU/DRAWER widget on the same screen. */
+    public static final String TOGGLE_DRAWER = "TOGGLE_DRAWER";
 
     public String type = NONE;
     public String target = "";
