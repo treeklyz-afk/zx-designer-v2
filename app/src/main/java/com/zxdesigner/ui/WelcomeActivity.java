@@ -42,26 +42,42 @@ public class WelcomeActivity extends BaseZxActivity {
         int pad = ColorUtil.dp(this, 24);
         content.setPadding(pad, ColorUtil.dp(this, 64), pad, ColorUtil.dp(this, 36));
 
+        FrameLayout logoWrap = new FrameLayout(this);
+        logoWrap.setBackground(ColorUtil.roundRect(Color.parseColor("#0C1E15"),
+                ColorUtil.dp(this, 24), ColorUtil.dp(this, 1), Color.parseColor("#7700FF87")));
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_zx_launcher);
-        content.addView(logo, new LinearLayout.LayoutParams(ColorUtil.dp(this, 88), ColorUtil.dp(this, 88)));
+        logoWrap.addView(logo, new FrameLayout.LayoutParams(ColorUtil.dp(this, 64), ColorUtil.dp(this, 64), Gravity.CENTER));
+        content.addView(logoWrap, new LinearLayout.LayoutParams(ColorUtil.dp(this, 92), ColorUtil.dp(this, 92)));
+
+        TextView pill = UiKit.badge(this, "✦ NO-CODE ANDROID STUDIO", UiKit.NEON);
+        LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pillLp.topMargin = ColorUtil.dp(this, 18);
+        content.addView(pill, pillLp);
 
         TextView title = new TextView(this);
         title.setText("Welcome to\nZX Designer");
         title.setGravity(Gravity.CENTER);
         title.setTextColor(Color.WHITE);
-        title.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 32f));
+        title.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 31f));
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, ColorUtil.dp(this, 24), 0, ColorUtil.dp(this, 12));
+        title.setPadding(0, ColorUtil.dp(this, 12), 0, ColorUtil.dp(this, 8));
         content.addView(title);
 
         TextView sub = new TextView(this);
         sub.setText("Create stunning apps without coding.\nVisual canvas, logic blocks, backends & real APK builds.");
         sub.setGravity(Gravity.CENTER);
         sub.setTextColor(UiKit.TEXT_SECONDARY);
-        sub.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 15f));
+        sub.setTextSize(com.zxdesigner.util.Responsive.safeSp(this, 14f));
         sub.setLineSpacing(ColorUtil.dp(this, 4), 1f);
         content.addView(sub);
+
+        // Animated neon energy wave GIF
+        View heroGif = com.zxdesigner.util.GifView.create(this, "anim/zx_welcome_hero.gif", ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams hgLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ColorUtil.dp(this, 96));
+        hgLp.topMargin = ColorUtil.dp(this, 18);
+        hgLp.bottomMargin = ColorUtil.dp(this, 8);
+        content.addView(heroGif, hgLp);
 
         View spacer = new View(this);
         content.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));

@@ -567,4 +567,35 @@ public class ZxCoreUnitTest {
         String xml = new String(Files.readAllBytes(new File(out, "app/src/main/res/values/strings.xml").toPath()), StandardCharsets.UTF_8);
         assertTrue(xml.contains("<string name=\"welcome_msg\">Hello from ZX!</string>"));
     }
+
+    @Test
+    public void animatedGifsAndRuntimeArchivesAreIntact() throws Exception {
+        String[] gifs = new String[]{
+                "src/main/assets/anim/zx_splash_loader.gif",
+                "src/main/assets/anim/zx_welcome_hero.gif",
+                "src/main/assets/anim/zx_build_pulse.gif",
+                "src/main/assets/anim/zx_success_check.gif"
+        };
+        for (String path : gifs) {
+            File f = new File(path);
+            assertTrue("Missing GIF: " + path, f.exists() && f.length() > 10_000);
+            byte[] hdr = new byte[6];
+            try (java.io.FileInputStream fis = new java.io.FileInputStream(f)) {
+                assertEquals(6, fis.read(hdr));
+            }
+            String sig = new String(hdr, StandardCharsets.US_ASCII);
+            assertTrue("Invalid GIF header in " + path + ": " + sig, "GIF89a".equals(sig) || "GIF87a".equals(sig));
+        }
+        String[] zips = new String[]{
+                "libs/zx.jar", "libs/zx.aar", "libs/zx-templates.jar", "libs/zx-widgets-1000.aar",
+                "src/main/assets/icon.pack.zip",
+                "src/main/assets/toolchain/dex/ecj-dex.jar",
+                "src/main/assets/toolchain/dex/d8-dex.jar"
+        };
+        for (String zp : zips) {
+            try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(new File(zp))) {
+                assertTrue("Empty archive: " + zp, zf.size() > 0);
+            }
+        }
+    }
 }

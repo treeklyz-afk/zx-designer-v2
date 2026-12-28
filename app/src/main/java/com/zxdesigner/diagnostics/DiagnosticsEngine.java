@@ -108,6 +108,17 @@ public final class DiagnosticsEngine {
                 packsOk ? "1,056 AAR widgets • 44 blocks • 96 perms & 37 snippets (zx.jar) • 1,200 icons • ECJ 4.6.1/D8." : "One or more content packs missing.",
                 packsOk ? "PASS" : "WARN"));
 
+        // 10. Animated UI GIFs & App Integrity Check
+        boolean gifsOk = tc.assetExists("anim/zx_splash_loader.gif") &&
+                tc.assetExists("anim/zx_welcome_hero.gif") &&
+                tc.assetExists("anim/zx_build_pulse.gif") &&
+                tc.assetExists("anim/zx_success_check.gif") &&
+                tc.assetExists("zx-permissions.json") &&
+                tc.assetExists("zx-snippets.json");
+        out.add(new CheckItem("App Integrity & GIFs",
+                gifsOk ? "All 4 neon GIF animations + SDK catalogs verified intact." : "One or more animation/catalog assets missing.",
+                gifsOk ? "PASS" : "FAIL"));
+
         return out;
     }
 

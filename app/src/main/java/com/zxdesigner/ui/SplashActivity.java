@@ -80,20 +80,28 @@ public class SplashActivity extends BaseZxActivity {
         int ph = Responsive.padH(this);
         center.setPadding(ph, 0, ph, 0);
 
+        // Animated GIF orbital loader framing the glass ZX logo container
+        FrameLayout logoOrbit = new FrameLayout(this);
+        View gifLoader = com.zxdesigner.util.GifView.create(this, "anim/zx_splash_loader.gif", ImageView.ScaleType.FIT_CENTER);
+        logoOrbit.addView(gifLoader, new FrameLayout.LayoutParams(
+                ColorUtil.dp(this, 210), ColorUtil.dp(this, 210), Gravity.CENTER));
+
         // Glass rounded neon logo container
         FrameLayout logoFrame = new FrameLayout(this);
         GradientDrawable lfBg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{Color.parseColor("#11291D"), Color.parseColor("#08110D")});
-        lfBg.setCornerRadius(ColorUtil.dp(this, 32));
+        lfBg.setCornerRadius(ColorUtil.dp(this, 28));
         lfBg.setStroke(ColorUtil.dp(this, 2), Color.parseColor("#AA00FF87"));
         logoFrame.setBackground(lfBg);
         logoFrame.setElevation(ColorUtil.dp(this, 12));
 
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.ic_zx_launcher);
-        int logoSize = ColorUtil.dp(this, 82);
+        int logoSize = ColorUtil.dp(this, 68);
         logoFrame.addView(logo, new FrameLayout.LayoutParams(logoSize, logoSize, Gravity.CENTER));
-        center.addView(logoFrame, new LinearLayout.LayoutParams(ColorUtil.dp(this, 118), ColorUtil.dp(this, 118)));
+        logoOrbit.addView(logoFrame, new FrameLayout.LayoutParams(
+                ColorUtil.dp(this, 96), ColorUtil.dp(this, 96), Gravity.CENTER));
+        center.addView(logoOrbit, new LinearLayout.LayoutParams(ColorUtil.dp(this, 210), ColorUtil.dp(this, 210)));
 
         // Version pill
         TextView verPill = new TextView(this);

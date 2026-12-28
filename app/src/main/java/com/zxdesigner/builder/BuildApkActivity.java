@@ -85,14 +85,24 @@ public class BuildApkActivity extends BaseZxActivity {
         stHead.addView(pctTv);
         statusCard.addView(stHead);
 
-        stageTv = UiKit.label(this, "Ready to compile...", 17.5f, Color.WHITE, true);
-        stageTv.setPadding(0, ColorUtil.dp(this, 8), 0, ColorUtil.dp(this, 2));
-        statusCard.addView(stageTv);
+        LinearLayout stageRow = new LinearLayout(this);
+        stageRow.setOrientation(LinearLayout.HORIZONTAL);
+        stageRow.setGravity(Gravity.CENTER_VERTICAL);
+        stageRow.setPadding(0, ColorUtil.dp(this, 8), 0, ColorUtil.dp(this, 6));
 
+        View buildGif = com.zxdesigner.util.GifView.create(this, "anim/zx_build_pulse.gif", android.widget.ImageView.ScaleType.FIT_CENTER);
+        stageRow.addView(buildGif, new LinearLayout.LayoutParams(ColorUtil.dp(this, 48), ColorUtil.dp(this, 48)));
+
+        LinearLayout stCol = new LinearLayout(this);
+        stCol.setOrientation(LinearLayout.VERTICAL);
+        stCol.setPadding(ColorUtil.dp(this, 10), 0, 0, 0);
+        stageTv = UiKit.label(this, "Ready to compile...", 17f, Color.WHITE, true);
+        stCol.addView(stageTv);
         durationTv = UiKit.label(this, useExistingSrc ? "Building with your Code Editor fixes..." : "9-stage pipeline • ECJ 4.6.1 • D8/R8 • Multi-DEX",
-                12f, UiKit.TEXT_SECONDARY, false);
-        durationTv.setPadding(0, 0, 0, ColorUtil.dp(this, 10));
-        statusCard.addView(durationTv);
+                11.5f, UiKit.TEXT_SECONDARY, false);
+        stCol.addView(durationTv);
+        stageRow.addView(stCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        statusCard.addView(stageRow);
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(100);

@@ -48,16 +48,21 @@ public class ApkSuccessActivity extends BaseZxActivity {
         int p = com.zxdesigner.util.Responsive.padH(this);
         body.setPadding(p, ColorUtil.dp(this, 24), p, ColorUtil.dp(this, 24));
 
+        android.view.View successGif = com.zxdesigner.util.GifView.create(this, "anim/zx_success_check.gif", ImageView.ScaleType.FIT_CENTER);
+        body.addView(successGif, new LinearLayout.LayoutParams(ColorUtil.dp(this, 118), ColorUtil.dp(this, 118)));
+
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.ic_zx_launcher);
         if (project != null && !project.iconPath.isEmpty() && new File(project.iconPath).exists()) {
             Bitmap bm = BitmapFactory.decodeFile(project.iconPath);
             if (bm != null) icon.setImageBitmap(bm);
         }
-        body.addView(icon, new LinearLayout.LayoutParams(ColorUtil.dp(this, 88), ColorUtil.dp(this, 88)));
+        LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(ColorUtil.dp(this, 62), ColorUtil.dp(this, 62));
+        icLp.topMargin = ColorUtil.dp(this, 8);
+        body.addView(icon, icLp);
 
         TextView head = UiKit.label(this, "Build Verified!", 26f, UiKit.NEON, true);
-        head.setPadding(0, ColorUtil.dp(this, 16), 0, ColorUtil.dp(this, 6));
+        head.setPadding(0, ColorUtil.dp(this, 12), 0, ColorUtil.dp(this, 6));
         body.addView(head);
 
         if (project != null) {

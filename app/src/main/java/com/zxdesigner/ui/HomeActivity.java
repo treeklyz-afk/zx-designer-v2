@@ -69,7 +69,8 @@ public class HomeActivity extends BaseZxActivity {
         brandCol.addView(UiKit.label(this, "Welcome, " + ZxApplication.get().auth().getDisplayName(), 12.5f, UiKit.TEXT_SECONDARY, false));
         header.addView(brandCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView verBadge = UiKit.badge(this, "v" + BuildConfig.VERSION_NAME, UiKit.NEON);
+        TextView verBadge = UiKit.badge(this, "✓ v" + BuildConfig.VERSION_NAME, UiKit.NEON);
+        verBadge.setOnClickListener(v -> startActivity(new Intent(this, com.zxdesigner.diagnostics.DiagnosticsActivity.class)));
         header.addView(verBadge, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(header);
         root.addView(UiKit.divider(this));
@@ -101,11 +102,16 @@ public class HomeActivity extends BaseZxActivity {
         createCard.addView(heroTop);
 
         TextView cTitle = UiKit.label(this, "Create New Project", 24f, Color.WHITE, true);
-        cTitle.setPadding(0, ColorUtil.dp(this, 14), 0, ColorUtil.dp(this, 4));
+        cTitle.setPadding(0, ColorUtil.dp(this, 12), 0, ColorUtil.dp(this, 2));
         createCard.addView(cTitle);
         TextView cSub = UiKit.label(this, "Visual Canvas • Logic Blocks • Auto-Fixer • Real APK Build", 13f, UiKit.TEXT_SECONDARY, false);
-        cSub.setPadding(0, 0, 0, ColorUtil.dp(this, 16));
         createCard.addView(cSub);
+
+        View heroWave = com.zxdesigner.util.GifView.create(this, "anim/zx_welcome_hero.gif", ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams hwLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ColorUtil.dp(this, 56));
+        hwLp.topMargin = ColorUtil.dp(this, 6);
+        hwLp.bottomMargin = ColorUtil.dp(this, 10);
+        createCard.addView(heroWave, hwLp);
 
         createCard.addView(UiKit.makeResponsivePair(this,
                 UiKit.primaryButton(this, "+ Create App", v -> startActivity(new Intent(this, CreateAppDetailsActivity.class))),
