@@ -127,4 +127,111 @@ public class ZxCoreUnitTest {
         assertTrue(xml.contains("package=\"com.zx.composedemo\""));
         assertTrue(new File(out, "app/src/main/java/com/zx/composedemo/MainActivity.kt").exists());
     }
+
+    @Test
+    public void localApkCompilerD8AndR8ReflectionApisCompileRealDex() throws Throwable {
+        File ecjJar = new File("src/main/assets/toolchain/lib/ecj.jar");
+        File d8Jar = new File("src/main/assets/toolchain/lib/d8.jar");
+        File androidJar = new File("src/main/assets/toolchain/lib/android.jar");
+        File lambdaStubs = new File("src/main/assets/toolchain/lib/core-lambda-stubs.jar");
+        assertTrue("Missing ecj.jar: " + ecjJar.getAbsolutePath(), ecjJar.exists());
+        assertTrue("Missing d8.jar: " + d8Jar.getAbsolutePath(), d8Jar.exists());
+        assertTrue("Missing android.jar: " + androidJar.getAbsolutePath(), androidJar.exists());
+
+        File tmp = Files.createTempDirectory("zx_d8r8_test").toFile();
+        File src = new File(tmp, "com/zx/t/Demo.java");
+        src.getParentFile().mkdirs();
+        String code = "package com.zx.t;\n"
+                + "import android.app.Activity;\n"
+                + "import android.os.Bundle;\n"
+                + "import android.widget.Button;\n"
+                + "import android.widget.Toast;\n"
+                + "public class Demo extends Activity {\n"
+                + "  @Override protected void onCreate(Bundle b) {\n"
+                + "    super.onCreate(b);\n"
+                + "    Button btn = new Button(this);\n"
+                + "    btn.setOnClickListener(v -> Toast.makeText(this, \"OK\", Toast.LENGTH_SHORT).show());\n"
+                + "    setContentView(btn);\n"
+                + "  }\n"
+                + "}\n";
+        Files.write(src.toPath(), code.getBytes(StandardCharsets.UTF_8));
+
+        File clsDir = new File(tmp, "cls");
+        clsDir.mkdirs();
+        java.net.URLClassLoader ecjCl = new java.net.URLClassLoader(new java.net.URL[]{ecjJar.toURI().toURL()});
+        Class<?> ecjMain = ecjCl.loadClass("org.eclipse.jdt.internal.compiler.batch.Main");
+        Class<?> progressCls = ecjCl.loadClass("org.eclipse.jdt.core.compiler.CompilationProgress");
+        java.io.StringWriter err = new java.io.StringWriter();
+        Object ok = ecjMain.getMethod("compile", String[].class, java.io.PrintWriter.class, java.io.PrintWriter.class, progressCls)
+                .invoke(null, new String[]{
+                        "-1.8", "-proc:none", "-nowarn", "-encoding", "UTF-8",
+                        "-bootclasspath", androidJar.getAbsolutePath() + File.pathSeparator + lambdaStubs.getAbsolutePath(),
+                        "-d", clsDir.getAbsolutePath(), src.getAbsolutePath()
+                }, new java.io.PrintWriter(new java.io.StringWriter(), true), new java.io.PrintWriter(err, true), null);
+        assertEquals("ECJ failed: " + err, Boolean.TRUE, ok);
+
+        java.util.List<File> classes = new java.util.ArrayList<>();
+        Files.walk(clsDir.toPath()).filter(p -> p.toString().endsWith(".class")).forEach(p -> classes.add(p.toFile()));
+        assertFalse(classes.isEmpty());
+
+        java.net.URLClassLoader d8Cl = new java.net.URLClassLoader(new java.net.URL[]{d8Jar.toURI().toURL()});
+        java.util.List<File> libs = java.util.Arrays.asList(androidJar, lambdaStubs);
+
+        // 1. Test D8 programmatic API (Collection.class fix!)
+        File d8Out = new File(tmp, "d8_out");
+        d8Out.mkdirs();
+        com.zxdesigner.builder.LocalApkCompiler.runD8WithClassLoader(
+                d8Cl, classes, java.util.Collections.emptyList(), java.util.Collections.emptyList(), libs, d8Out, false);
+        assertTrue("D8 must emit classes.dex", new File(d8Out, "classes.dex").exists());
+
+        // 2. Test R8 programmatic API (Collection.class + keep rules!)
+        File r8Out = new File(tmp, "r8_out");
+        r8Out.mkdirs();
+        com.zxdesigner.builder.LocalApkCompiler.runR8WithClassLoader(
+                d8Cl, classes, java.util.Collections.emptyList(), java.util.Collections.emptyList(), libs, r8Out);
+        assertTrue("R8 must emit classes.dex", new File(r8Out, "classes.dex").exists());
+
+        ecjCl.close();
+        d8Cl.close();
+    }
+
+    @Test
+    public void multiDexPackagerIncludesAllClassesDexEntries() throws Exception {
+        File tmp = Files.createTempDirectory("zx_multidex_test").toFile();
+        File baseApk = new File(tmp, "base.apk");
+        try (java.util.zip.ZipOutputStream zos = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(baseApk))) {
+            zos.putNextEntry(new java.util.zip.ZipEntry("AndroidManifest.xml"));
+            zos.write(new byte[]{1, 2, 3, 4});
+            zos.closeEntry();
+            byte[] arsc = new byte[]{10, 20, 30, 40};
+            java.util.zip.ZipEntry ze = new java.util.zip.ZipEntry("resources.arsc");
+            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+            crc.update(arsc);
+            ze.setMethod(java.util.zip.ZipEntry.STORED);
+            ze.setSize(arsc.length);
+            ze.setCompressedSize(arsc.length);
+            ze.setCrc(crc.getValue());
+            zos.putNextEntry(ze);
+            zos.write(arsc);
+            zos.closeEntry();
+        }
+        File d1 = new File(tmp, "classes.dex");
+        File d2 = new File(tmp, "classes2.dex");
+        Files.write(d1.toPath(), new byte[]{5, 6, 7});
+        Files.write(d2.toPath(), new byte[]{8, 9, 10});
+
+        File outApk = new File(tmp, "out.apk");
+        com.zxdesigner.builder.LocalApkCompiler.addAllDexToApk(baseApk,
+                com.zxdesigner.builder.LocalApkCompiler.collectDexFiles(tmp), outApk);
+
+        java.util.Set<String> names = new java.util.HashSet<>();
+        try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(outApk)) {
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> en = zf.entries();
+            while (en.hasMoreElements()) names.add(en.nextElement().getName());
+            assertEquals(java.util.zip.ZipEntry.STORED, zf.getEntry("resources.arsc").getMethod());
+        }
+        assertTrue(names.contains("classes.dex"));
+        assertTrue(names.contains("classes2.dex"));
+        assertTrue(names.contains("AndroidManifest.xml"));
+    }
 }

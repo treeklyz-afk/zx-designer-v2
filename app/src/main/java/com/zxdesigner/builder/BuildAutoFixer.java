@@ -194,11 +194,14 @@ public final class BuildAutoFixer {
             report.add("Kotlin compiler (kotlin-dex.jar) is not bundled — ApkBuilder will regenerate this project as Native Java and retry (same screens & widgets).");
         }
 
-        // Dependency classpath collision inside ECJ
+        // Dependency classpath collision / D8 / R8 / OOM inside compiler
         if (e.contains("invocationtargetexception") || e.contains("classpath")
-                || e.contains("ecj") || e.contains("bad class file") || e.contains("incompatible")) {
+                || e.contains("ecj") || e.contains("bad class file") || e.contains("incompatible")
+                || e.contains("nosuchmethodexception") || e.contains("addlibraryfiles")
+                || e.contains("addprogramfiles") || e.contains("outofmemory")
+                || e.contains("65536") || e.contains("multidex")) {
             report.skipOptionalDepsClasspath = true;
-            report.add("Retrying ECJ with minimal Android API 34 bootclasspath (skipping unused deps/*.jar).");
+            report.add("Retrying ECJ/D8 with minimal Android API 34 bootclasspath (skipping unused deps/*.jar).");
         }
 
         // Stale intermediate build output
